@@ -18,6 +18,10 @@ export default [
     },
   },
   {
+    files: ['apps/*/vite.config.ts'],
+    languageOptions: { globals: { process: 'readonly' } },
+  },
+  {
     files: [
       'apps/game-collection/src/**/*.{ts,tsx}',
       'apps/tic-tac-toe/src/**/*.{ts,tsx}',
