@@ -1,5 +1,7 @@
 # Adding a game
 
+Before implementing a game, follow the [Free4Talk Game Development Standard](./standard.md). It defines the official host contract, architecture boundaries, multiplayer safety and recovery rules, accessibility requirements, and release gates.
+
 A game has two separate layers: reusable game-domain logic in `packages/games/<game-id>` and the actual independently deployable Free4Talk app in `apps/<game-id>`. A game is not considered complete as an App Store entry until the app exists and can build independently.
 
 ## 1. Create the domain package (when reusable logic is needed)
