@@ -11,6 +11,7 @@ export function Checkbox({ className, invalid = false, ...props }: CheckboxProps
       {...props}
       type="checkbox"
       aria-invalid={invalid ? true : props['aria-invalid']}
+      data-slot="checkbox"
       data-invalid={invalid || undefined}
       className={cn('f4t-checkbox', className)}
     />
