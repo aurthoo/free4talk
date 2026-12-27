@@ -328,8 +328,9 @@ describe('authoritative multiplayer session', () => {
     expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
   });
 
-  it('ignores duplicate and out-of-order actions from the same peer', () => {
+  it('ignores and diagnoses duplicate and out-of-order actions from the same peer', () => {
     const h = createTransport();
+    const onDiagnostic = vi.fn();
     const owner = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'),
       localPlayerId: 'owner',
@@ -338,6 +339,7 @@ describe('authoritative multiplayer session', () => {
       isState,
       validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
     });
 
     const first = { ...makeEnvelope('SESSION_ACTION', { amount: 2 }, 'guest'), sequence: 4 };
@@ -348,6 +350,12 @@ describe('authoritative multiplayer session', () => {
 
     expect(owner.getSnapshot().state.count).toBe(5);
     expect(owner.getSnapshot().revision).toBe(2);
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'session.message_rejected',
+      level: 'warning',
+      details: { reason: 'stale_sequence', messageType: 'SESSION_ACTION' },
+    });
     owner.dispose();
   });
 
