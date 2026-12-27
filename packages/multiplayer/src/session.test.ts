@@ -146,7 +146,7 @@ describe('authoritative multiplayer session', () => {
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'));
-    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'), sequence: 2 });
@@ -340,7 +340,7 @@ describe('authoritative multiplayer session', () => {
       ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'),
       sequence: 1,
     });
-    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
     expect(guest.isSynchronizing()).toBe(true);
 
     // The current attempt's newer authoritative response completes recovery.
