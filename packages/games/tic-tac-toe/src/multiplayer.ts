@@ -1,5 +1,5 @@
 import type { PlayerId } from '@free4talk/game-sdk';
-import { createInitialState, playMove, type TicTacToeState } from './index';
+import { createInitialState, hasWinningLine, playMove, type TicTacToeState } from './index';
 
 export interface TicTacToeMultiplayerState {
   readonly game: TicTacToeState;
@@ -55,18 +55,6 @@ export function isTicTacToeMultiplayerAction(value: unknown): value is TicTacToe
     value.type === 'REMATCH_ACCEPT' ||
     value.type === 'REMATCH_DECLINE' ||
     value.type === 'REMATCH_CANCEL'
-  );
-}
-
-const WIN_LINES = [
-  [0, 1, 2], [3, 4, 5], [6, 7, 8],
-  [0, 3, 6], [1, 4, 7], [2, 5, 8],
-  [0, 4, 8], [2, 4, 6],
-] as const;
-
-function hasWinningLine(board: readonly unknown[], mark: 'X' | 'O'): boolean {
-  return WIN_LINES.some(([a, b, c]) =>
-    board[a] === mark && board[b] === mark && board[c] === mark,
   );
 }
 

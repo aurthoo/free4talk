@@ -7,6 +7,7 @@ import {
   reduceTicTacToeMultiplayerState,
   validateTicTacToeMove,
 } from './multiplayer';
+import { createInitialState, playMove } from './index';
 
 function completedGame() {
   const initial = createTicTacToeMultiplayerState('owner', 'guest');
@@ -129,6 +130,47 @@ describe('Tic-Tac-Toe multiplayer rules', () => {
     expect(reduceTicTacToeMultiplayerState(nextRound, { type: 'REMATCH_ACCEPT' }, 'guest')).toBe(nextRound);
     expect(validateTicTacToeMove(nextRound, { type: 'REMATCH_CANCEL' }, 'owner')).toBe(false);
     expect(reduceTicTacToeMultiplayerState(nextRound, { type: 'REMATCH_CANCEL' }, 'owner')).toBe(nextRound);
+  });
+
+  it('replicates every winning line consistently with local move handling', () => {
+    const winLines: ReadonlyArray<Readonly<[number, number, number]>> = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6],
+    ];
+    for (const line of winLines) {
+      // X plays the three line cells; O plays two filler cells (two marks can
+      // never complete a line), so local and replicated paths see the same
+      // winning position through independent rule implementations.
+      const fillers = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !line.includes(i)).slice(0, 2);
+      const moves: Array<{ index: number; sender: string }> = [
+        { index: line[0], sender: 'owner' },
+        { index: fillers[0]!, sender: 'guest' },
+        { index: line[1], sender: 'owner' },
+        { index: fillers[1]!, sender: 'guest' },
+        { index: line[2], sender: 'owner' },
+      ];
+      let local = createInitialState();
+      let replicated = createTicTacToeMultiplayerState('owner', 'guest');
+      for (const move of moves) {
+        local = playMove(local, move.index);
+        replicated = reduceTicTacToeMultiplayerState(
+          replicated, { type: 'MOVE', index: move.index }, move.sender,
+        );
+      }
+      expect(local.status).toBe('won');
+      expect(local.winner).toBe('X');
+      expect(replicated.game.status).toBe('won');
+      expect(replicated.game.winner).toBe('X');
+      expect(replicated.game.board).toEqual(local.board);
+      // The replicated-state guard accepts the position and rejects a forged
+      // winner-less version of the same board.
+      expect(isTicTacToeMultiplayerState(replicated)).toBe(true);
+      expect(isTicTacToeMultiplayerState({
+        ...replicated,
+        game: { ...replicated.game, winner: null },
+      })).toBe(false);
+    }
   });
 
 });
