@@ -18,7 +18,9 @@
     "graph": "nx graph",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "ci": "bun run typecheck && bun run lint && bun run test && bun run build"
+    "ci": "bun run typecheck && bun run lint && bun run test && bun run build",
+    "dev:tic-tac-toe": "nx run tic-tac-toe:dev",
+    "build:tic-tac-toe": "nx run tic-tac-toe:build"
   },
   "devDependencies": {
     "@nx/js": "^21.0.0",
