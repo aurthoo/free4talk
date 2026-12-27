@@ -5,6 +5,7 @@ const gameUrl = 'http://127.0.0.1:4174';
 test('standalone Tic-Tac-Toe app mounts and accepts a local move', async ({ page }) => {
   await page.goto(gameUrl);
   await expect(page.getByRole('heading', { level: 1, name: 'Tic-Tac-Toe' })).toBeVisible();
+  await expect(page.locator('main')).toHaveCSS('min-height', '720px');
   await expect(page.getByRole('status')).toContainText('Standalone preview');
   const firstCell = page.getByRole('button', { name: 'Cell 1: empty' });
   await expect(firstCell).toBeVisible();
