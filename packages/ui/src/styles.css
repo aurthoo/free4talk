@@ -276,3 +276,26 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) and (pointer: fine) {
   .f4t-dropdown-menu__trigger:hover { border-color: #526b8c; }
 }
+
+
+.f4t-alert {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  border: 1px solid var(--f4t-color-border);
+  border-radius: var(--f4t-radius-card);
+  padding: 14px 16px;
+  background: var(--f4t-color-surface);
+  color: var(--f4t-color-text);
+}
+.f4t-alert--default { background: var(--f4t-color-surface-raised); }
+.f4t-alert--info { border-color: #315d83; background: #102b43; }
+.f4t-alert--success { border-color: #285d4c; background: #123629; }
+.f4t-alert--warning { border-color: #6b5730; background: #352b17; }
+.f4t-alert--destructive { border-color: #7f3030; background: #3b1717; }
+.f4t-alert__title { margin: 0; font-size: .95rem; font-weight: 700; line-height: 1.35; }
+.f4t-alert__description { color: var(--f4t-color-muted); font-size: .875rem; line-height: 1.55; }
+.f4t-alert--info .f4t-alert__description { color: #bfd8f0; }
+.f4t-alert--success .f4t-alert__description { color: #b8e5d0; }
+.f4t-alert--warning .f4t-alert__description { color: #f1dcae; }
+.f4t-alert--destructive .f4t-alert__description { color: #f2c1c1; }
