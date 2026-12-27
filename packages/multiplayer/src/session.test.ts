@@ -147,6 +147,22 @@ describe('authoritative multiplayer session', () => {
     expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 2 } });
   });
 
+
+  it('re-establishes per-peer sequence baselines during reconnect recovery', () => {
+    const ownerHarness = createTransport();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: ownerHarness.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+
+    ownerHarness.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 1 }, 'guest'), sequence: 12 });
+    expect(owner.getSnapshot().state.count).toBe(1);
+    ownerHarness.emit({ ...makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 1 }, 'guest'), sequence: 1 });
+    ownerHarness.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 1 }, 'guest'), sequence: 2 });
+    expect(owner.getSnapshot().state.count).toBe(2);
+  });
+
   it('cleans up transport and state listeners on dispose', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
