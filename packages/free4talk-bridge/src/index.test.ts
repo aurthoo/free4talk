@@ -6,7 +6,7 @@ type MessageHandler = (event: MessageEvent<unknown>) => void;
 function createWindowHarness() {
   const handlers = new Set<MessageHandler>();
   const postMessage = vi.fn();
-  const parent = { postMessage };
+  const parent = { postMessage } as unknown as WindowProxy;
   const fakeWindow = {
     parent,
     addEventListener: vi.fn((type: string, handler: EventListenerOrEventListenerObject) => {
