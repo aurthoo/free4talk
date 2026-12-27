@@ -1,9 +1,6 @@
 import { gameCatalog } from '@free4talk/game-registry';
+import { gameDestinations } from './config/app-config';
 import { Panel } from '@free4talk/ui';
-
-const gameDestinations: Readonly<Record<string, string | undefined>> = {
-  'tic-tac-toe': import.meta.env.VITE_TIC_TAC_TOE_APP_URL,
-};
 
 export function App() {
   return (
