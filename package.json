@@ -20,7 +20,9 @@
     "format:check": "prettier --check .",
     "ci": "bun run typecheck && bun run lint && bun run test && bun run build",
     "dev:tic-tac-toe": "nx run tic-tac-toe:dev",
-    "build:tic-tac-toe": "nx run tic-tac-toe:build"
+    "build:tic-tac-toe": "nx run tic-tac-toe:build",
+    "dev:chess": "nx run chess:dev",
+    "build:chess": "nx run chess:build"
   },
   "devDependencies": {
     "@nx/js": "^21.0.0",
