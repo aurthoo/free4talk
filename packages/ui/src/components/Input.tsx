@@ -20,6 +20,7 @@ export function Input({
       {...props}
       type={type}
       aria-invalid={invalid ? true : props['aria-invalid']}
+      data-slot="input"
       data-invalid={invalid || undefined}
       className={cn('f4t-input', `f4t-input--${size}`, className)}
     />
