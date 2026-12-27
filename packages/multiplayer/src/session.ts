@@ -3,6 +3,7 @@ import type { GameEnvelope, GameTransport, SessionSnapshot, MultiplayerSession }
 
 const ACTION_MESSAGE = 'SESSION_ACTION';
 const SNAPSHOT_MESSAGE = 'SESSION_SNAPSHOT';
+const SNAPSHOT_REQUEST_MESSAGE = 'SESSION_SNAPSHOT_REQUEST';
 
 export interface AuthoritativeSessionOptions<TState, TAction> {
   readonly initialSnapshot: SessionSnapshot<TState>;
@@ -54,6 +55,8 @@ export function createAuthoritativeSession<TState, TAction>(
 ): MultiplayerSession<TState, TAction> & { dispose(): void } {
   let snapshot = options.initialSnapshot;
   let outgoingSequence = 0;
+  let hasReceivedOwnerSnapshot = snapshot.ownerId === options.localPlayerId;
+  let awaitingSnapshot = false;
   const listeners = new Set<(next: SessionSnapshot<TState>) => void>();
   const lastSequenceBySender = new Map<PlayerId, number>();
   const now = options.now ?? Date.now;
@@ -104,6 +107,16 @@ export function createAuthoritativeSession<TState, TAction>(
     const lastSequence = lastSequenceBySender.get(message.senderId) ?? -1;
     if (message.sequence <= lastSequence) return;
     lastSequenceBySender.set(message.senderId, message.sequence);
+    if (message.type === SNAPSHOT_REQUEST_MESSAGE) {
+      if (snapshot.ownerId !== options.localPlayerId || !isRecord(message.payload) ||
+        !Number.isSafeInteger(message.payload.knownRevision) ||
+        (message.payload.knownRevision as number) < 0 || message.senderId === options.localPlayerId) return;
+      options.transport.sendReliable(
+        createEnvelope(SNAPSHOT_MESSAGE, snapshot),
+        [message.senderId],
+      );
+      return;
+    }
     if (message.type === ACTION_MESSAGE) {
       if (snapshot.ownerId !== options.localPlayerId || !options.isAction(message.payload)) return;
       applyAction(message.payload, message.senderId);
@@ -111,13 +124,31 @@ export function createAuthoritativeSession<TState, TAction>(
     }
     if (message.type !== SNAPSHOT_MESSAGE || message.senderId !== snapshot.ownerId) return;
     const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId, options.isState);
-    if (!next || next.revision <= snapshot.revision) return;
+    if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) return;
+    awaitingSnapshot = false;
+    hasReceivedOwnerSnapshot = true;
     publish(next);
   });
 
   return {
     getSnapshot() {
       return snapshot;
+    },
+    requestSnapshot() {
+      if (snapshot.ownerId === options.localPlayerId) {
+        hasReceivedOwnerSnapshot = true;
+        return true;
+      }
+      awaitingSnapshot = true;
+      const sent = options.transport.sendReliable(
+        createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
+        [snapshot.ownerId],
+      );
+      if (!sent) awaitingSnapshot = false;
+      return sent;
+    },
+    isSynchronized() {
+      return hasReceivedOwnerSnapshot;
     },
     dispatch(action: TAction) {
       if (!options.isAction(action)) return;
