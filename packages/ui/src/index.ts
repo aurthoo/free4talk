@@ -59,3 +59,5 @@ export { Switch, type SwitchProps } from './components/Switch';
 export { ToastProvider, useToast, type ToastInput, type ToastItem, type ToastContextValue, type ToastProviderProps, type ToastVariant, type ToastPosition } from './components/Toast';
 
 export { Avatar, type AvatarProps, type AvatarSize } from './components/Avatar';
+
+export { Progress, type ProgressProps, type ProgressSize } from './components/Progress';
