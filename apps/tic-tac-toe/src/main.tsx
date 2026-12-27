@@ -1,11 +1,6 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
+import { mountApp } from '@free4talk/app-runtime';
 import { App } from './App';
 import '@free4talk/ui/styles.css';
 import './styles.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+mountApp(document.getElementById('root'), App);
