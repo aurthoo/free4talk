@@ -67,8 +67,32 @@ export function useFree4TalkTicTacToeSession(
     setIsBootstrapping(false);
     const assignment = getFree4TalkGameAssignment(host);
     if (!assignment) {
-      if (host.connected && host.ready) diagnosticReporter.report({ code: 'room.assignment_invalid', level: 'warning', details: { participantCount: host.participants.length } });
-      if (host.connected && host.ready && host.participants.length === 1) diagnosticReporter.report({ code: 'room.owner_left', level: 'warning' });
+      const participantCount = host.participants.length;
+      const ownerCount = host.participants.filter((participant) => participant.role === 'OWNER').length;
+      const guestCount = host.participants.filter((participant) => participant.role === 'GUEST').length;
+
+      // Empty/one-player rosters are normal lifecycle states: initial join,
+      // waiting for an opponent, rejoining, or OWNER departure. Only report
+      // an invalid assignment once a populated roster is structurally impossible.
+      const hasInvalidRoster = participantCount > 2 ||
+        (participantCount === 2 && (ownerCount !== 1 || guestCount !== 1));
+
+      if (host.connected && host.ready && host.me && hasInvalidRoster) {
+        diagnosticReporter.report({
+          code: 'room.assignment_invalid',
+          level: 'warning',
+          details: { participantCount },
+        });
+      }
+      if (
+        host.connected &&
+        host.ready &&
+        participantCount === 1 &&
+        host.me?.role === 'GUEST' &&
+        host.participants[0]?.role === 'GUEST'
+      ) {
+        diagnosticReporter.report({ code: 'room.owner_left', level: 'warning' });
+      }
       return;
     }
 
