@@ -21,6 +21,7 @@ export default [
     files: [
       'apps/game-collection/src/**/*.{ts,tsx}',
       'packages/device-capabilities/src/**/*.{ts,tsx}',
+      'packages/ui/src/**/*.{ts,tsx}',
     ],
     languageOptions: {
       globals: {
@@ -28,6 +29,11 @@ export default [
         document: 'readonly',
         navigator: 'readonly',
         window: 'readonly',
+        Navigator: 'readonly',
+        Window: 'readonly',
+        HTMLButtonElement: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLSpanElement: 'readonly',
       },
     },
   },
