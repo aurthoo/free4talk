@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Free4TalkHostEvent } from './index';
-import { createFree4TalkHostSession } from './host-session';
+import { createFree4TalkHostSession, getFree4TalkRoomStatus } from './host-session';
 
 function createBridgeHarness() {
   const handlers = new Set<(event: Free4TalkHostEvent) => void>();
@@ -139,6 +139,39 @@ describe('Free4talk host session', () => {
       { id: 'owner-1', role: 'OWNER' },
       { id: 'guest-1', role: 'GUEST' },
     ]);
+  });
+
+  it('distinguishes an OWNER departure from a guest waiting for the room', () => {
+    expect(getFree4TalkRoomStatus({
+      connected: true,
+      ready: true,
+      me: { id: 'guest-1', role: 'GUEST' },
+      participants: [{ id: 'guest-1', role: 'GUEST' }],
+      displayMode: 'NORMAL',
+      isOwner: false,
+    })).toBe('owner-left');
+  });
+
+  it('reports when an OWNER is waiting for an opponent', () => {
+    expect(getFree4TalkRoomStatus({
+      connected: true,
+      ready: true,
+      me: { id: 'owner-1', role: 'OWNER' },
+      participants: [{ id: 'owner-1', role: 'OWNER' }],
+      displayMode: 'NORMAL',
+      isOwner: true,
+    })).toBe('waiting-for-opponent');
+  });
+
+  it('does not declare a room ready before the local participant appears in the roster', () => {
+    expect(getFree4TalkRoomStatus({
+      connected: true,
+      ready: true,
+      me: { id: 'guest-1', role: 'GUEST' },
+      participants: [{ id: 'owner-1', role: 'OWNER' }],
+      displayMode: 'NORMAL',
+      isOwner: false,
+    })).toBe('rejoining');
   });
 
   it('makes connect and disconnect idempotent', () => {
