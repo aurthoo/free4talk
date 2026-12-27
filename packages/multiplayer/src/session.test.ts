@@ -60,6 +60,79 @@ describe('authoritative multiplayer session', () => {
     }));
   });
 
+  it('contains OWNER snapshot broadcast failures after committing an accepted action', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    h.sendReliable.mockReturnValueOnce(false);
+    expect(() => session.dispatch({ amount: 2 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 1), state: { count: 2 } });
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_broadcast' },
+    });
+
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => session.dispatch({ amount: 3 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 5 } });
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    session.dispose();
+  });
+
+  it('contains failed and thrown guest action sends without optimistic state changes', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    h.sendReliable.mockReturnValueOnce(false);
+    expect(() => session.dispatch({ amount: 2 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.send_failed', level: 'warning', details: { reason: 'action_dispatch' },
+    });
+
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => session.dispatch({ amount: 3 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    session.dispose();
+  });
+
+  it('contains failed OWNER snapshot responses without changing authority', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: { ...makeSnapshot('owner', 4), state: { count: 9 } },
+      localPlayerId: 'owner', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    h.sendReliable.mockReturnValueOnce(false);
+    expect(() => h.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 2 }, 'guest'))).not.toThrow();
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_response' },
+    });
+    expect(owner.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 9 } });
+
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => h.emit({ ...makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 3 }, 'guest'), sequence: 2 })).not.toThrow();
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    expect(owner.getSnapshot().ownerId).toBe('owner');
+    owner.dispose();
+  });
+
   it('routes non-owner actions to the OWNER without optimistic state changes', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
@@ -311,6 +384,120 @@ describe('authoritative multiplayer session', () => {
       details: { revision: 2 },
     }));
     guest.dispose();
+  });
+
+  it('survives repeated recovery attempts and ignores a non-newer delayed response', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 3),
+      localPlayerId: 'guest',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500,
+      snapshotRequestMaxAttempts: 1,
+    });
+
+    expect(guest.requestSnapshot()).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(guest.isSynchronizing()).toBe(false);
+
+    expect(guest.requestSnapshot()).toBe(true);
+    expect(guest.isSynchronizing()).toBe(true);
+
+    // A response from the previous attempt arrives after the retry started.
+    h.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'),
+      sequence: 1,
+    });
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
+    expect(guest.isSynchronizing()).toBe(false);
+
+    // The delayed equal-revision response is a valid baseline; a newer OWNER snapshot advances it.
+    h.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 4 } }, 'owner'),
+      sequence: 2,
+    });
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 4 } });
+    expect(guest.isSynchronizing()).toBe(false);
+
+    vi.advanceTimersByTime(2_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    guest.dispose();
+  });
+
+  it('handles a failed retry send without leaving recovery pending', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 2), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500, snapshotRequestMaxAttempts: 2, onDiagnostic,
+    });
+    expect(guest.requestSnapshot()).toBe(true);
+    h.sendReliable.mockReturnValueOnce(false);
+    vi.advanceTimersByTime(500);
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' },
+    });
+    guest.dispose();
+  });
+
+  it('contains thrown transport errors during initial and retry snapshot sends', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500, snapshotRequestMaxAttempts: 2,
+    });
+    expect(guest.requestSnapshot()).toBe(false);
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(guest.requestSnapshot()).toBe(true);
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => vi.advanceTimersByTime(500)).not.toThrow();
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    guest.dispose();
+  });
+
+  it('cancels active recovery and prevents callbacks or sends after disposal', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500, onDiagnostic,
+    });
+    const syncListener = vi.fn();
+    const stateListener = vi.fn();
+    guest.subscribeSynchronization(syncListener);
+    guest.subscribe(stateListener);
+    guest.requestSnapshot();
+    const sendsBeforeDispose = h.sendReliable.mock.calls.length;
+    guest.dispose();
+    const diagnosticsAtDispose = onDiagnostic.mock.calls.length;
+    const syncCallsAtDispose = syncListener.mock.calls.length;
+    const stateCallsAtDispose = stateListener.mock.calls.length;
+    vi.advanceTimersByTime(5_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(sendsBeforeDispose);
+    expect(onDiagnostic).toHaveBeenCalledTimes(diagnosticsAtDispose);
+    expect(syncListener).toHaveBeenCalledTimes(syncCallsAtDispose);
+    expect(stateListener).toHaveBeenCalledTimes(stateCallsAtDispose);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('cleans up transport and state listeners on dispose', () => {

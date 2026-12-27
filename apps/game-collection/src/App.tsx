@@ -5,13 +5,7 @@ import { Panel } from '@free4talk/ui';
 export function App() {
   return (
     <main className="shell min-h-screen">
-      {/* <header className="topbar">
-        <div>
-          <p className="eyebrow">FREE4TALK APP STORE</p>
-          <h1>Games</h1>
-          <p className="muted intro">Small games. Shared moments. One room.</p>
-        </div>
-      </header> */}
+      <h1 className="catalog-title">Games</h1>
 
       <section className="catalog" aria-label="Available games">
         {gameCatalog.map((game) => {
@@ -40,7 +34,7 @@ export function App() {
           );
         })}
       </section>
-      <footer className="footer">Each game is independently built and deployed.</footer>
+      <footer className="footer">By Aurtho · Independent games, one catalog.</footer>
     </main>
   );
 }

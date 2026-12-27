@@ -120,7 +120,9 @@ export function useFree4TalkTicTacToeSession(
       // it through an authenticated, request/response handshake before joining.
       const sessionId = createTicTacToeRoomSessionId(owner.id);
       unsubscribeBootstrap = bridge.subscribe((event) => {
-        if (event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
+        // A callback already queued by the host bridge may run after cleanup.
+        // Never answer bootstrap requests for a room generation that is no longer active.
+        if (!active || event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
         const request = event.data;
         if (
           request.kind !== TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND ||
@@ -130,14 +132,29 @@ export function useFree4TalkTicTacToeSession(
           typeof request.requestId !== 'string' ||
           !request.requestId.trim()
         ) return;
-        bridge.sendTcpMessage(guest.id, {
-          kind: TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
-          type: 'RESPONSE',
-          requestId: request.requestId,
-          ownerId: owner.id,
-          guestId: guest.id,
-          sessionId,
-        });
+        try {
+          const sent = bridge.sendTcpMessage(guest.id, {
+            kind: TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
+            type: 'RESPONSE',
+            requestId: request.requestId,
+            ownerId: owner.id,
+            guestId: guest.id,
+            sessionId,
+          });
+          if (!sent) {
+            diagnosticReporter.report({
+              code: 'transport.send_failed',
+              level: 'warning',
+              details: { reason: 'bootstrap_response' },
+            });
+          }
+        } catch {
+          diagnosticReporter.report({
+            code: 'transport.send_failed',
+            level: 'warning',
+            details: { reason: 'bootstrap_response' },
+          });
+        }
       });
       createSession(sessionId);
     } else {
@@ -146,9 +163,30 @@ export function useFree4TalkTicTacToeSession(
       // bootstrap messages from a previous room cannot initialize this session.
       const requestId = createTicTacToeRoomSessionId('bootstrap-request');
       const request = createTicTacToeBootstrapRequest(requestId, owner.id, guest.id);
-      const sendRequest = () => bridge.sendTcpMessage(owner.id, request);
+      const sendRequest = () => {
+        try {
+          const sent = bridge.sendTcpMessage(owner.id, request);
+          if (!sent) {
+            diagnosticReporter.report({
+              code: 'transport.send_failed',
+              level: 'warning',
+              details: { reason: 'bootstrap_request' },
+            });
+          }
+          return sent;
+        } catch {
+          diagnosticReporter.report({
+            code: 'transport.send_failed',
+            level: 'warning',
+            details: { reason: 'bootstrap_request' },
+          });
+          return false;
+        }
+      };
       unsubscribeBootstrap = bridge.subscribe((event) => {
-        if (event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
+        // Unsubscription cannot cancel callbacks already queued by the host bridge.
+        // The active guard prevents delayed responses from reviving a departed room.
+        if (!active || event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
         if (isRecord(event.data) && event.data.kind === TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND) {
           const response = parseTicTacToeBootstrapResponse(
             event.data,

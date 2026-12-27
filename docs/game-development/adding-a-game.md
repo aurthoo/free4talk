@@ -22,6 +22,10 @@ Create `apps/<game-id>` with its own:
 - `public/` assets, icons and app metadata;
 - app-specific unit and browser tests.
 
+Create an app-specific `public/icon.svg` and export it as `public/icon.png` for
+the favicon. The icon should be recognizable from the app's name or game, not a
+copy of another app's generic logo.
+
 The app's Nx build output must be isolated at `apps/<game-id>/dist`. Keep app dependencies explicit in its own manifest. Import shared capabilities through workspace packages; never import source files from `apps/another-app`.
 
 ## 3. Build and deploy independently

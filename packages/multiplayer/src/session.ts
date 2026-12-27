@@ -95,16 +95,23 @@ export function createAuthoritativeSession<TState, TAction>(
     snapshotRequestTimer = null;
   };
 
-  const sendSnapshotRequest = () => options.transport.sendReliable(
-    createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
-    [snapshot.ownerId],
-  );
+  const sendSnapshotRequest = () => {
+    if (disposed) return false;
+    try {
+      return options.transport.sendReliable(
+        createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
+        [snapshot.ownerId],
+      );
+    } catch {
+      return false;
+    }
+  };
 
   const scheduleSnapshotRequestRetry = () => {
     clearSnapshotRequestTimer();
     snapshotRequestTimer = setTimeout(() => {
       snapshotRequestTimer = null;
-      if (!awaitingSnapshot) return;
+      if (disposed || !awaitingSnapshot) return;
       if (snapshotRequestAttempts >= snapshotRequestMaxAttempts) {
         options.onDiagnostic?.({ code: 'session.snapshot_timeout', level: 'error', details: { attempts: snapshotRequestAttempts } });
         awaitingSnapshot = false;
@@ -112,6 +119,7 @@ export function createAuthoritativeSession<TState, TAction>(
         return;
       }
       if (!sendSnapshotRequest()) {
+        if (disposed) return;
         options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
         awaitingSnapshot = false;
         publishSynchronization();
@@ -129,7 +137,13 @@ export function createAuthoritativeSession<TState, TAction>(
   };
 
   const broadcastSnapshot = () => {
-    options.transport.sendReliable(createEnvelope(SNAPSHOT_MESSAGE, snapshot));
+    try {
+      if (!options.transport.sendReliable(createEnvelope(SNAPSHOT_MESSAGE, snapshot))) {
+        options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_broadcast' } });
+      }
+    } catch {
+      options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_broadcast' } });
+    }
   };
 
   const applyAction = (action: TAction, senderId: PlayerId): boolean => {
@@ -173,10 +187,17 @@ export function createAuthoritativeSession<TState, TAction>(
         (message.payload.knownRevision as number) < 0 || message.senderId === options.localPlayerId) return;
       // A reconnecting participant may restart its local sequence counter.
       lastSequenceBySender.set(message.senderId, message.sequence);
-      options.transport.sendReliable(
-        createEnvelope(SNAPSHOT_MESSAGE, snapshot),
-        [message.senderId],
-      );
+      try {
+        const sent = options.transport.sendReliable(
+          createEnvelope(SNAPSHOT_MESSAGE, snapshot),
+          [message.senderId],
+        );
+        if (!sent) {
+          options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_response' } });
+        }
+      } catch {
+        options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_response' } });
+      }
       return;
     }
     if (message.sequence > lastSequence) lastSequenceBySender.set(message.senderId, message.sequence);
@@ -242,7 +263,13 @@ export function createAuthoritativeSession<TState, TAction>(
         applyAction(action, options.localPlayerId);
         return;
       }
-      options.transport.sendReliable(createEnvelope(ACTION_MESSAGE, action), [snapshot.ownerId]);
+      try {
+        if (!options.transport.sendReliable(createEnvelope(ACTION_MESSAGE, action), [snapshot.ownerId])) {
+          options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'action_dispatch' } });
+        }
+      } catch {
+        options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'action_dispatch' } });
+      }
     },
     subscribe(listener) {
       listeners.add(listener);

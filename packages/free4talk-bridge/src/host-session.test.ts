@@ -314,6 +314,63 @@ describe('Free4talk host session', () => {
     expect(getFree4TalkRoomStatus(ownerLeft)).toBe('owner-left');
   });
 
+  it('does not revive a departed OWNER room from a delayed stale roster', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).not.toBeNull();
+
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('owner-left');
+
+    // A delayed roster from before departure must not restore game authority.
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(session.getSnapshot().participants).toEqual([
+      { id: 'guest-1', role: 'GUEST' },
+    ]);
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).toBeNull();
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('owner-left');
+    session.disconnect();
+  });
+
+  it('allows a fresh OWNER assignment only after a new connection lifecycle', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).toBeNull();
+
+    session.disconnect();
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-2', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())?.owner.id).toBe('owner-2');
+    session.disconnect();
+  });
+
   it('makes connect and disconnect idempotent', () => {
     const harness = createBridgeHarness();
     const session = createFree4TalkHostSession(harness.bridge);
@@ -378,4 +435,33 @@ describe('Free4talk host session', () => {
     ]));
     expect(getFree4TalkGameAssignment(session.getSnapshot())?.local.id).toBe('guest-1');
   });
+
+  it('publishes OWNER departure as a terminal guest state without electing a replacement', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    const updates: ReturnType<typeof session.getSnapshot>[] = [];
+    session.subscribe((snapshot) => updates.push(snapshot));
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).not.toBeNull();
+
+    const updatesBeforeDeparture = updates.length;
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+
+    const departed = session.getSnapshot();
+    expect(updates.length).toBeGreaterThan(updatesBeforeDeparture);
+    expect(departed.me).toEqual({ id: 'guest-1', role: 'GUEST' });
+    expect(departed.participants).toEqual([{ id: 'guest-1', role: 'GUEST' }]);
+    expect(departed.participants.some((participant) => participant.role === 'OWNER')).toBe(false);
+    expect(getFree4TalkGameAssignment(departed)).toBeNull();
+    expect(getFree4TalkRoomStatus(departed)).toBe('owner-left');
+  });
+
 });
