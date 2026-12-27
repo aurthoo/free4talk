@@ -18,11 +18,15 @@ export default [
     },
   },
   {
-    files: ['apps/game-collection/src/**/*.{ts,tsx}'],
+    files: [
+      'apps/game-collection/src/**/*.{ts,tsx}',
+      'packages/device-capabilities/src/**/*.{ts,tsx}',
+    ],
     languageOptions: {
       globals: {
         console: 'readonly',
         document: 'readonly',
+        navigator: 'readonly',
         window: 'readonly',
       },
     },
