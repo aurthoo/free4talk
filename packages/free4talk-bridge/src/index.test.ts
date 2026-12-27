@@ -61,7 +61,7 @@ describe('Free4Talk bridge', () => {
     bridge.connect();
 
     harness.emit({ cmd: 'ME', data: { id: 'p1', role: 'OWNER' } }, 'https://evil.example');
-    harness.emit({ cmd: 'ME', data: { id: 'p1', role: 'OWNER' } }, FREE4TALK_PARENT_ORIGIN, {});
+    harness.emit({ cmd: 'ME', data: { id: 'p1', role: 'OWNER' } }, FREE4TALK_PARENT_ORIGIN, {} as MessageEventSource);
 
     expect(onEvent).not.toHaveBeenCalled();
   });
