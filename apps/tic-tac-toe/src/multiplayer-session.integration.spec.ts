@@ -175,6 +175,9 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
       expect(newOwner.getSnapshot()).toEqual(newSnapshot);
       expect(newGuest.getSnapshot()).toEqual(newSnapshot);
 
+      // The OWNER opens the round; only then can the replacement GUEST move.
+      newOwner.dispatch({ type: 'MOVE', index: 1 });
+      network.flush();
       newGuest.dispatch({ type: 'MOVE', index: 0 });
       network.flush();
       expect(newOwner.getSnapshot().state.game.board[0]).toBe('O');
