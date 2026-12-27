@@ -75,7 +75,7 @@ describe('Tic-Tac-Toe multiplayer rules', () => {
     })).toBe(false);
     expect(isTicTacToeMultiplayerState({
       ...state,
-      game: { ...state.game, board: ['X', 'X', 'X', 'O', 'O', null, null, null, null], status: 'won', winner: 'X' },
+      game: { ...state.game, board: ['X', 'X', 'X', 'O', 'O', null, null, null, null], nextPlayer: 'O', status: 'won', winner: 'X' },
       rematch: { status: 'pending', requestedBy: 'owner' },
     })).toBe(true);
     expect(isTicTacToeMultiplayerState({
