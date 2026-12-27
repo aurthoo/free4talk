@@ -1,5 +1,5 @@
 {
-  "name": "tic-tac-toe",
+  "name": "tic-tac-toe-core",
   "projectType": "library",
   "sourceRoot": "packages/games/tic-tac-toe/src",
   "targets": {
