@@ -38,6 +38,11 @@ function createTwoClientBridge() {
   return { owner: bridge('owner-1'), guest: bridge('guest-1') };
 }
 
+function getCreatedSession(ref: { current: ReturnType<typeof makeSession> | null }): ReturnType<typeof makeSession> {
+  if (!ref.current) throw new Error('Expected GUEST session bootstrap to complete.');
+  return ref.current;
+}
+
 function makeSession(
   transport: GameTransport,
   localPlayerId: string,
@@ -106,19 +111,19 @@ describe('two-client room generation and multiplayer integration', () => {
 
     bridges.guest.sendTcpMessage('owner-1', request);
 
-    expect(guestSession.current).not.toBeNull();
-    expect(guestSession.current?.getSnapshot()).toEqual(ownerSession.getSnapshot());
-    expect(guestSession.current?.isSynchronized()).toBe(true);
+    const guest = getCreatedSession(guestSession);
+    expect(guest.getSnapshot()).toEqual(ownerSession.getSnapshot());
+    expect(guest.isSynchronized()).toBe(true);
 
-    guestSession.current?.dispatch({ amount: 3 });
+    guest.dispatch({ amount: 3 });
     expect(ownerSession.getSnapshot().state.count).toBe(3);
-    expect(guestSession.current?.getSnapshot().state.count).toBe(3);
-    expect(guestSession.current?.getSnapshot().revision).toBe(1);
+    expect(guest.getSnapshot().state.count).toBe(3);
+    expect(guest.getSnapshot().revision).toBe(1);
 
     stopOwnerBootstrap();
     stopGuestBootstrap();
     ownerSession.dispose();
-    guestSession.current?.dispose();
+    guest.dispose();
   });
 
   it('does not let a previous lifecycle bootstrap response create a guest session', () => {
