@@ -15,21 +15,27 @@ export function App() {
   const multiplayer = useFree4TalkTicTacToeSession(bridge, host);
   const state = multiplayer.snapshot?.state.game ?? soloState;
   const localMark = multiplayer.snapshot
-    ? multiplayer.snapshot.state.players.X === host.me?.id ? 'X' : 'O'
+    ? multiplayer.snapshot.state.players.X === host.me?.id
+      ? 'X'
+      : 'O'
     : null;
   const roomStatus = getFree4TalkRoomStatus(host);
-  const hostStatus = roomStatus === 'standalone'
-    ? 'Standalone preview'
-    : roomStatus === 'connecting'
-      ? 'Connecting to Free4Talk'
-      : roomStatus === 'rejoining'
-        ? 'Rejoining room'
-        : roomStatus === 'owner-left'
-          ? 'Host left'
-          : roomStatus === 'waiting-for-opponent'
-            ? 'Waiting for opponent'
-            : multiplayer.isBootstrapping ? 'Starting room session'
-            : multiplayer.isReady ? 'Multiplayer ready' : 'Synchronizing game';
+  const hostStatus =
+    roomStatus === 'standalone'
+      ? 'Standalone preview'
+      : roomStatus === 'connecting'
+        ? 'Connecting to Free4Talk'
+        : roomStatus === 'rejoining'
+          ? 'Rejoining room'
+          : roomStatus === 'owner-left'
+            ? 'Host left'
+            : roomStatus === 'waiting-for-opponent'
+              ? 'Waiting for opponent'
+              : multiplayer.isBootstrapping
+                ? 'Starting room session'
+                : multiplayer.isReady
+                  ? 'Multiplayer ready'
+                  : 'Synchronizing game';
   const canPlay = !host.connected || multiplayer.isReady;
   const isTurnAvailable = isLocalPlayerTurn({
     multiplayerReady: multiplayer.isReady,
@@ -48,19 +54,27 @@ export function App() {
   };
 
   const rematch = multiplayer.snapshot?.state.rematch;
-  const rematchMessage = rematch?.status === 'pending'
-    ? rematch.requestedBy === host.me?.id ? 'Waiting for opponent to accept' : 'Opponent requested a rematch'
-    : null;
+  const rematchMessage =
+    rematch?.status === 'pending'
+      ? rematch.requestedBy === host.me?.id
+        ? 'Waiting for opponent to accept'
+        : 'Opponent requested a rematch'
+      : null;
 
-  const playerStatus = multiplayer.isReady && localMark ? getPlayerStatus(localMark, state.nextPlayer) : null;
+  const playerStatus =
+    multiplayer.isReady && localMark ? getPlayerStatus(localMark, state.nextPlayer) : null;
 
-  const turnLabel = rematchMessage ?? (state.status === 'won'
-    ? `${state.winner} wins`
-    : state.status === 'draw'
-      ? 'It is a draw'
-      : multiplayer.isReady && localMark
-        ? state.nextPlayer === localMark ? `Your turn · ${localMark}` : `Opponent’s turn · ${state.nextPlayer}`
-        : `${state.nextPlayer}’s turn`);
+  const turnLabel =
+    rematchMessage ??
+    (state.status === 'won'
+      ? `${state.winner} wins`
+      : state.status === 'draw'
+        ? 'It is a draw'
+        : multiplayer.isReady && localMark
+          ? state.nextPlayer === localMark
+            ? `Your turn · ${localMark}`
+            : `Opponent’s turn · ${state.nextPlayer}`
+          : `${state.nextPlayer}’s turn`);
 
   return (
     <main className="shell min-h-screen">
@@ -84,8 +98,17 @@ export function App() {
           {playerStatus && (
             <div className="player-strip" role="group" aria-label="Player turn status">
               {playerStatus.map((player) => (
-                <div className={`player-chip${player.isActive ? ' player-chip--active' : ''}`} key={player.label} aria-current={player.isActive ? 'step' : undefined}>
-                  <span className={`player-mark player-mark--${player.mark.toLowerCase()}`} aria-hidden="true">{player.mark}</span>
+                <div
+                  className={`player-chip${player.isActive ? ' player-chip--active' : ''}`}
+                  key={player.label}
+                  aria-current={player.isActive ? 'step' : undefined}
+                >
+                  <span
+                    className={`player-mark player-mark--${player.mark.toLowerCase()}`}
+                    aria-hidden="true"
+                  >
+                    {player.mark}
+                  </span>
                   <span className="player-label">{player.label}</span>
                   <span className="player-turn">{player.isActive ? 'Your turn' : 'Waiting'}</span>
                 </div>
@@ -99,10 +122,16 @@ export function App() {
                 key={index}
                 type="button"
                 aria-label={`Cell ${index + 1}${cell ? `: ${cell}` : ': empty'}`}
-                disabled={!canPlay || !isTurnAvailable || Boolean(cell) || state.status !== 'playing'}
+                disabled={
+                  !canPlay || !isTurnAvailable || Boolean(cell) || state.status !== 'playing'
+                }
                 onClick={() => play(index)}
               >
-                {cell ?? <span className="cell-hint" aria-hidden="true">{index + 1}</span>}
+                {cell ?? (
+                  <span className="cell-hint" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -115,30 +144,55 @@ export function App() {
                   : roomStatus === 'waiting-for-opponent'
                     ? 'Waiting for another player to join.'
                     : host.connected && host.ready && !multiplayer.isReady
-                      ? multiplayer.isBootstrapping ? 'Establishing room session…' : multiplayer.isSynchronizing ? 'Synchronizing game state…' : multiplayer.snapshot ? 'Could not synchronize. Retry to reconnect.' : 'Waiting for a second player'
+                      ? multiplayer.isBootstrapping
+                        ? 'Establishing room session…'
+                        : multiplayer.isSynchronizing
+                          ? 'Synchronizing game state…'
+                          : multiplayer.snapshot
+                            ? 'Could not synchronize. Retry to reconnect.'
+                            : 'Waiting for a second player'
                       : turnLabel}
             </strong>
             {multiplayer.isReady && state.status !== 'playing' ? (
               rematch?.status === 'pending' ? (
                 rematch.requestedBy === host.me?.id ? (
-                  <Button variant="secondary" onClick={() => multiplayer.dispatch({ type: 'REMATCH_CANCEL' })}>Cancel request</Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => multiplayer.dispatch({ type: 'REMATCH_CANCEL' })}
+                  >
+                    Cancel request
+                  </Button>
                 ) : (
                   <div className="rematch-actions">
-                    <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_ACCEPT' })}>Accept rematch</Button>
-                    <Button variant="secondary" onClick={() => multiplayer.dispatch({ type: 'REMATCH_DECLINE' })}>Decline</Button>
+                    <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_ACCEPT' })}>
+                      Accept rematch
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => multiplayer.dispatch({ type: 'REMATCH_DECLINE' })}
+                    >
+                      Decline
+                    </Button>
                   </div>
                 )
               ) : (
-                <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_REQUEST' })}>Request rematch</Button>
+                <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_REQUEST' })}>
+                  Request rematch
+                </Button>
               )
-            ) : host.connected && host.ready && multiplayer.snapshot && !multiplayer.isReady && !multiplayer.isSynchronizing ? (
+            ) : host.connected &&
+              host.ready &&
+              multiplayer.snapshot &&
+              !multiplayer.isReady &&
+              !multiplayer.isSynchronizing ? (
               <Button onClick={multiplayer.retrySynchronization}>Retry sync</Button>
             ) : !host.connected ? (
-              <Button variant="secondary" onClick={reset}>New game</Button>
+              <Button variant="secondary" onClick={reset}>
+                New game
+              </Button>
             ) : null}
           </div>
         </Panel>
-
       </section>
       {multiplayer.diagnostics.length > 0 && (
         <details className="diagnostics">
@@ -148,21 +202,33 @@ export function App() {
           </summary>
           <div className="diagnostics-content" aria-live="polite">
             <div className="diagnostics-heading">
-              <p className="muted">Recent connection and synchronization events. Participant details and message payloads are not recorded.</p>
-              <Button variant="secondary" onClick={multiplayer.clearDiagnostics}>Clear</Button>
+              <p className="muted">
+                Recent connection and synchronization events. Participant details and message
+                payloads are not recorded.
+              </p>
+              <Button variant="secondary" onClick={multiplayer.clearDiagnostics}>
+                Clear
+              </Button>
             </div>
             <ol className="diagnostics-list">
-              {multiplayer.diagnostics.slice(-8).reverse().map((event) => (
-                <li key={event.id} data-level={event.level}>
-                  <span>{event.code}</span>
-                  <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString()}</time>
-                </li>
-              ))}
+              {multiplayer.diagnostics
+                .slice(-8)
+                .reverse()
+                .map((event) => (
+                  <li key={event.id} data-level={event.level}>
+                    <span>{event.code}</span>
+                    <time dateTime={new Date(event.at).toISOString()}>
+                      {new Date(event.at).toLocaleTimeString()}
+                    </time>
+                  </li>
+                ))}
             </ol>
           </div>
         </details>
       )}
-      <footer className="footer">By Aurtho · Small games. Shared moments. One room.</footer>
+      <footer className="footer">
+        By <strong>Aurtho</strong>
+      </footer>
     </main>
   );
 }
