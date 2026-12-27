@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createAuthoritativeSession } from './session';
+import type { GameEnvelope, GameTransport, SessionSnapshot } from './index';
+
+type State = { count: number };
+type Action = { amount: number };
+
+function createTransport() {
+  let handler: ((message: GameEnvelope) => void) | undefined;
+  const sendReliable = vi.fn(() => true);
+  const sendEphemeral = vi.fn(() => true);
+  const transport: GameTransport = {
+    sendReliable, sendEphemeral,
+    subscribe(next) {
+      handler = next;
+      return () => { handler = undefined; };
+    },
+  };
+  return { transport, sendReliable, emit(message: GameEnvelope) { handler?.(message); } };
+}
+
+function makeSnapshot(ownerId: string, revision = 0): SessionSnapshot<State> {
+  return { sessionId: 'session-1', revision, ownerId, state: { count: 0 } };
+}
+
+function makeEnvelope(type: string, payload: unknown, senderId = 'peer'): GameEnvelope {
+  return {
+    protocolVersion: 1, sessionId: 'session-1', messageId: 'incoming-1',
+    sequence: 1, senderId, type, payload, sentAt: 100,
+  };
+}
+
+const isAction = (value: unknown): value is Action =>
+  typeof value === 'object' && value !== null &&
+  'amount' in value && typeof value.amount === 'number' && Number.isFinite(value.amount);
+
+describe('authoritative multiplayer session', () => {
+  it('validates, reduces and broadcasts actions at the OWNER', () => {
+    const h = createTransport();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAction, validateAction: (_state, action) => action.amount > 0,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      now: () => 123, createMessageId: (sequence) => `owner:${sequence}`,
+    });
+    session.dispatch({ amount: 2 });
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 1), state: { count: 2 } });
+    expect(h.sendReliable).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'SESSION_SNAPSHOT', payload: session.getSnapshot(), senderId: 'owner',
+    }));
+  });
+
+  it('routes non-owner actions to the OWNER without optimistic state changes', () => {
+    const h = createTransport();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    session.dispatch({ amount: 1 });
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(h.sendReliable).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'SESSION_ACTION', payload: { amount: 1 } }), ['owner'],
+    );
+  });
+
+  it('OWNER rejects invalid actions and mismatched sessions', () => {
+    const h = createTransport();
+    const validateAction = vi.fn(() => false);
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAction, validateAction,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    h.emit(makeEnvelope('SESSION_ACTION', { amount: 1 }));
+    h.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 1 }), sessionId: 'other' });
+    expect(validateAction).toHaveBeenCalledTimes(1);
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(h.sendReliable).not.toHaveBeenCalled();
+  });
+
+  it('accepts only newer snapshots from the current OWNER', () => {
+    const h = createTransport();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 5 } }, 'owner'));
+    h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 1), state: { count: 3 } }, 'owner'));
+    h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('attacker', 3), state: { count: 99 } }, 'attacker'));
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 5 } });
+  });
+
+  it('cleans up transport and state listeners on dispose', () => {
+    const h = createTransport();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAction, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    const listener = vi.fn();
+    session.subscribe(listener);
+    session.dispose();
+    h.emit(makeEnvelope('SESSION_ACTION', { amount: 1 }));
+    expect(listener).not.toHaveBeenCalled();
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+  });
+});
