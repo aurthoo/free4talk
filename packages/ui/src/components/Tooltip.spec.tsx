@@ -9,7 +9,7 @@ describe('shared tooltip', () => {
       createElement(Tooltip, { content: 'Copy room link' }, createElement('button', null, 'Copy')),
     );
 
-    expect(markup).toContain('aria-describedby=');
+    expect(markup).toMatch(/<button[^>]*aria-describedby=/);
     expect(markup).toContain('role="tooltip"');
     expect(markup).toContain('Copy room link');
     expect(markup).toContain('<button>Copy</button>');
