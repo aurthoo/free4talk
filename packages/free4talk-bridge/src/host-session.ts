@@ -86,6 +86,7 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
   };
   const listeners = new Set<(next: Free4TalkHostSessionSnapshot) => void>();
   let unsubscribe: (() => void) | null = null;
+  let lifecycleGeneration = 0;
 
   const publish = (patch: Partial<Free4TalkHostSessionSnapshot>) => {
     const next = { ...snapshot, ...patch };
@@ -141,12 +142,17 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
   return {
     connect() {
       if (unsubscribe) return;
-      unsubscribe = bridge.subscribe(handleEvent);
+      const generation = ++lifecycleGeneration;
+      unsubscribe = bridge.subscribe((event) => {
+        if (generation !== lifecycleGeneration) return;
+        handleEvent(event);
+      });
       bridge.connect();
       publish({ connected: bridge.isConnected, ready: bridge.isInitialized });
     },
     disconnect() {
       if (!unsubscribe) return;
+      lifecycleGeneration += 1;
       unsubscribe();
       unsubscribe = null;
       bridge.disconnect();
