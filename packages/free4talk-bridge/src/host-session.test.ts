@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Free4TalkHostEvent } from './index';
-import { createFree4TalkHostSession, getFree4TalkRoomStatus } from './host-session';
+import { createFree4TalkHostSession, getFree4TalkGameAssignment, getFree4TalkRoomStatus } from './host-session';
 
 function createBridgeHarness() {
   const handlers = new Set<(event: Free4TalkHostEvent) => void>();
@@ -197,8 +197,7 @@ describe('Free4talk host session', () => {
   });
 
 
-  it('returns a game assignment only for a complete, consistent OWNER/GUEST roster', async () => {
-    const { getFree4TalkGameAssignment } = await import('./host-session');
+  it('returns a game assignment only for a complete, consistent OWNER/GUEST roster', () => {
     const snapshot = {
       connected: true,
       ready: true,
