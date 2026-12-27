@@ -96,13 +96,6 @@ export function App() {
 
       <section className="catalog" aria-label="Game catalogue">
         <Panel as="article" className="game-card">
-          {/* <div className="card-heading">
-            <div>
-              <span className="category">BOARD GAME · 2 PLAYERS</span>
-              <h1>Tic-Tac-Toe</h1>
-            </div>
-            <span className="tag">Featured</span>
-          </div> */}
           {/* <p className="muted">A quick classic to play together while you talk.</p> */}
           {playerProfiles && (
             <div className="player-strip" role="group" aria-label="Player turn status">
