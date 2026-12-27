@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { getDeviceProfile, type DeviceProfile } from './profile';
 
+type SensorPermission = 'granted' | 'denied';
+type PermissionSensor = { requestPermission?: () => Promise<SensorPermission> };
+
 export interface DeviceCapabilities extends DeviceProfile {
   vibration: boolean;
   deviceOrientation: boolean;
@@ -66,16 +69,18 @@ export function useDeviceCapabilities(): DeviceCapabilities {
 
   const requestMotionPermission = async () => {
     if (typeof window === 'undefined') return false;
-    const orientation = window.DeviceOrientationEvent as typeof DeviceOrientationEvent & {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    };
-    const motion = window.DeviceMotionEvent as typeof DeviceMotionEvent & {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
+    const sensorWindow = window as Window & {
+      DeviceOrientationEvent?: PermissionSensor;
+      DeviceMotionEvent?: PermissionSensor;
     };
     try {
       const permissions = await Promise.all([
-        orientation?.requestPermission ? orientation.requestPermission() : Promise.resolve('granted' as const),
-        motion?.requestPermission ? motion.requestPermission() : Promise.resolve('granted' as const),
+        sensorWindow.DeviceOrientationEvent?.requestPermission
+          ? sensorWindow.DeviceOrientationEvent.requestPermission()
+          : Promise.resolve('granted' as const),
+        sensorWindow.DeviceMotionEvent?.requestPermission
+          ? sensorWindow.DeviceMotionEvent.requestPermission()
+          : Promise.resolve('granted' as const),
       ]);
       return permissions.every((permission) => permission === 'granted');
     } catch {
