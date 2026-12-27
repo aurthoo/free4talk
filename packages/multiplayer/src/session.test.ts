@@ -313,11 +313,11 @@ describe('authoritative multiplayer session', () => {
     guest.dispose();
   });
 
-  it('survives repeated recovery attempts and ignores a late response from an earlier attempt', () => {
+  it('survives repeated recovery attempts and ignores a non-newer delayed response', () => {
     vi.useFakeTimers();
     const h = createTransport();
     const guest = createAuthoritativeSession<State, Action>({
-      initialSnapshot: makeSnapshot('owner', 2),
+      initialSnapshot: makeSnapshot('owner', 3),
       localPlayerId: 'guest',
       transport: h.transport,
       isAction,
@@ -340,7 +340,7 @@ describe('authoritative multiplayer session', () => {
       ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'),
       sequence: 1,
     });
-    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 2));
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
     expect(guest.isSynchronizing()).toBe(true);
 
     // The current attempt's newer authoritative response completes recovery.
