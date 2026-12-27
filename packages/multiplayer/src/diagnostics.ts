@@ -26,7 +26,12 @@ export interface MultiplayerDiagnostic {
   readonly details?: Readonly<Record<string, string | number | boolean>>;
 }
 
-export type MultiplayerDiagnosticInput = Omit<MultiplayerDiagnostic, 'id' | 'at'> & { readonly at?: number };
+export interface MultiplayerDiagnosticInput {
+  readonly code: MultiplayerDiagnosticCode;
+  readonly level: MultiplayerDiagnosticLevel;
+  readonly at?: number;
+  readonly details?: Readonly<Record<string, unknown>>;
+}
 export type MultiplayerDiagnosticSink = (event: MultiplayerDiagnosticInput) => void;
 
 export interface MultiplayerDiagnosticReporter {
@@ -78,7 +83,7 @@ export function createMultiplayerDiagnosticReporter(
         id: ++sequence,
         code: event.code,
         level: event.level,
-        at: Number.isFinite(event.at) ? event.at : now(),
+        at: typeof event.at === 'number' && Number.isFinite(event.at) ? event.at : now(),
         ...(sanitizeDetails(event.details) ? { details: sanitizeDetails(event.details) } : {}),
       };
       events.push(next);
