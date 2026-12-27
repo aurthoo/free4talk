@@ -61,3 +61,27 @@ export { ToastProvider, useToast, type ToastInput, type ToastItem, type ToastCon
 export { Avatar, type AvatarProps, type AvatarSize } from './components/Avatar';
 
 export { Progress, type ProgressProps, type ProgressSize } from './components/Progress';
+
+export { Skeleton, type SkeletonProps, type SkeletonVariant } from './components/Skeleton';
+
+export {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+  type AccordionProps,
+  type AccordionItemProps,
+  type AccordionTriggerProps,
+  type AccordionContentProps,
+  type AccordionType,
+} from './components/Accordion';
+
+export {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  type PopoverProps,
+  type PopoverTriggerProps,
+  type PopoverContentProps,
+  type PopoverAlign,
+} from './components/Popover';
