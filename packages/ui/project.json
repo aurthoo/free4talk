@@ -1,0 +1,10 @@
+{
+  "name": "ui",
+  "projectType": "library",
+  "sourceRoot": "packages/ui/src",
+  "targets": {
+    "test": { "executor": "nx:run-commands", "options": { "command": "vitest run", "cwd": "packages/ui" } },
+    "lint": { "executor": "nx:run-commands", "options": { "command": "eslint .", "cwd": "packages/ui" } },
+    "typecheck": { "executor": "nx:run-commands", "options": { "command": "tsc --noEmit", "cwd": "packages/ui" } }
+  }
+}
