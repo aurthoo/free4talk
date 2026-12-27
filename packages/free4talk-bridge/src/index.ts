@@ -52,6 +52,7 @@ export function createFree4TalkBridge(options: Free4TalkBridgeOptions) {
   const parentOrigin = options.parentOrigin ?? FREE4TALK_PARENT_ORIGIN;
   let connected = false;
   let initialized = false;
+  const subscribers = new Set<(event: Free4TalkHostEvent) => void>();
 
   const handleMessage = (event: MessageEvent<unknown>) => {
     if (event.source !== window.parent || event.origin !== parentOrigin) return;
@@ -73,6 +74,7 @@ export function createFree4TalkBridge(options: Free4TalkBridgeOptions) {
       ...(Object.hasOwn(event.data, 'data') ? { data: event.data.data } : {}),
     };
     options.onEvent(hostEvent);
+    subscribers.forEach((subscriber) => subscriber(hostEvent));
   };
 
   const sendMessage = (
@@ -104,6 +106,10 @@ export function createFree4TalkBridge(options: Free4TalkBridgeOptions) {
       window.removeEventListener('message', handleMessage);
       connected = false;
       initialized = false;
+    },
+    subscribe(handler: (event: Free4TalkHostEvent) => void) {
+      subscribers.add(handler);
+      return () => subscribers.delete(handler);
     },
     sendMessage,
     sendTcpMessage(to: Free4TalkRecipient, data: unknown) {
