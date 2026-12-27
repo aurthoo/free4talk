@@ -57,7 +57,7 @@ Shared UI, host bridge, multiplayer primitives, device capabilities and SDK cont
 ## Current extraction status
 
 - [x] `apps/tic-tac-toe` exists as an independent Vite/Nx application with its own package, project targets, HTML entry point, TypeScript configuration, styles, host-session hooks and app-level test.
-- [ ] Move the Free4Talk collection to a metadata-and-links-only catalog; its legacy playable Tic-Tac-Toe implementation remains temporarily during the migration safety window.
+- [x] Convert `apps/game-collection` into a metadata-and-links-only catalogue; it no longer imports game runtime, multiplayer, or host-session code.
 - [ ] Add app-scoped deployment workflows after the deployment provider and required environment variables are selected.
 
 The Bun workspace lockfile has been regenerated with Bun 1.5.0 to include the new app workspace; CI continues to use frozen-lockfile installation.\n\nThe standalone game currently builds to `apps/tic-tac-toe/dist`. Root convenience commands are `bun run dev:tic-tac-toe` and `bun run build:tic-tac-toe`; the canonical Nx targets remain `nx run tic-tac-toe:dev` and `nx run tic-tac-toe:build`.
