@@ -25,6 +25,25 @@ import { cn } from '@free4talk/ui';
 
 The helper combines conditional values with `clsx` and resolves conflicting Tailwind utilities with `tailwind-merge`. Keep shared primitives in `packages/ui`; app-specific compositions belong in their owning app.
 
+## Component composition hooks
+
+Shared UI components expose stable `data-slot` attributes for styling, tests, and composition without depending on implementation-specific class names. Form controls use these slots:
+
+| Component | Slot |
+| --- | --- |
+| Input | `input` |
+| Textarea | `textarea` |
+| Select | `select` |
+| Checkbox | `checkbox` |
+| Radio | `radio` |
+| Switch | `switch` (inside `switch-field`) |
+| Field wrapper | `field` |
+| Field label | `field-label` |
+| Field description | `field-description` |
+| Field error | `field-error` |
+
+Treat slot names as public component contracts. Add or update the server-rendered component tests when changing them. Continue to use semantic HTML and the component's documented ARIA behavior; a slot is a stable selector, not a replacement for accessibility attributes.
+
 ## Verification
 
 The CI pipeline runs unit/type checks and production builds. Playwright also checks that a Tailwind utility is emitted and applied by the standalone Tic-Tac-Toe app. Each app remains independently buildable and deployable to its own Cloudflare Pages project.
