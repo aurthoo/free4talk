@@ -2,20 +2,26 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createFree4TalkBridge, createFree4TalkHostSession } from '@free4talk/free4talk-bridge';
 
 export function useFree4TalkHostSession() {
-  const [session] = useState(() => {
+  const [runtime] = useState(() => {
     const bridge = createFree4TalkBridge({ onEvent: () => undefined });
-    return createFree4TalkHostSession(bridge);
+    return { bridge, session: createFree4TalkHostSession(bridge) };
   });
 
   useEffect(() => {
-    session.connect();
-    return () => session.disconnect();
-  }, [session]);
+    runtime.session.connect();
+    return () => runtime.session.disconnect();
+  }, [runtime]);
 
   const subscribe = useCallback(
-    (onStoreChange: () => void) => session.subscribe(() => onStoreChange()),
-    [session],
+    (onStoreChange: () => void) => runtime.session.subscribe(() => onStoreChange()),
+    [runtime],
   );
 
-  return useSyncExternalStore(subscribe, session.getSnapshot, session.getSnapshot);
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    runtime.session.getSnapshot,
+    runtime.session.getSnapshot,
+  );
+
+  return { bridge: runtime.bridge, snapshot };
 }
