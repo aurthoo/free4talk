@@ -10,6 +10,7 @@ export function Textarea({ className, invalid = false, ...props }: TextareaProps
     <textarea
       {...props}
       aria-invalid={invalid ? true : props['aria-invalid']}
+      data-slot="textarea"
       data-invalid={invalid || undefined}
       className={cn('f4t-textarea', className)}
     />
