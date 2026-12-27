@@ -10,6 +10,7 @@ export function Select({ className, invalid = false, children, ...props }: Selec
     <select
       {...props}
       aria-invalid={invalid ? true : props['aria-invalid']}
+      data-slot="select"
       data-invalid={invalid || undefined}
       className={cn('f4t-select', className)}
     >
