@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { cn } from '../lib/cn';
 
 export interface DropdownMenuItem {
@@ -41,6 +41,7 @@ export function DropdownMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const typeaheadRef = useRef('');
+  const typeaheadTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const menuId = useId();
 
   const setOpen = (nextOpen: boolean) => {
@@ -54,7 +55,11 @@ export function DropdownMenu({
     ) ?? []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      typeaheadRef.current = '';
+      if (typeaheadTimerRef.current !== undefined) clearTimeout(typeaheadTimerRef.current);
+      return;
+    }
     const first = focusableItems()[0];
     first?.focus();
 
@@ -106,6 +111,8 @@ export function DropdownMenu({
       default:
         if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
           typeaheadRef.current += event.key.toLocaleLowerCase();
+          if (typeaheadTimerRef.current !== undefined) clearTimeout(typeaheadTimerRef.current);
+          typeaheadTimerRef.current = setTimeout(() => { typeaheadRef.current = ''; }, 500);
           const start = Math.max(currentIndex, -1) + 1;
           const ordered = [...enabled.slice(start), ...enabled.slice(0, start)];
           const match = ordered.find((item) =>
