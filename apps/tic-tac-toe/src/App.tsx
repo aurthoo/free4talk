@@ -7,15 +7,17 @@ import { useDeviceCapabilities } from '@free4talk/device-capabilities';
 import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
 import { isLocalPlayerTurn } from './turn-access';
 import { getPlayerStatus } from './player-status';
+import { PlayerProfileCard } from './PlayerProfileCard';
 
 export function App() {
   const [soloState, setSoloState] = useState<TicTacToeState>(() => createInitialState());
   const device = useDeviceCapabilities();
   const { bridge, snapshot: host } = useFree4TalkHostSession();
   const multiplayer = useFree4TalkTicTacToeSession(bridge, host);
-  const state = multiplayer.snapshot?.state.game ?? soloState;
-  const localMark = multiplayer.snapshot
-    ? multiplayer.snapshot.state.players.X === host.me?.id
+  const multiplayerSnapshot = multiplayer.snapshot;
+  const state = multiplayerSnapshot?.state.game ?? soloState;
+  const localMark = multiplayerSnapshot
+    ? multiplayerSnapshot.state.players.X === host.me?.id
       ? 'X'
       : 'O'
     : null;
@@ -63,6 +65,13 @@ export function App() {
 
   const playerStatus =
     multiplayer.isReady && localMark ? getPlayerStatus(localMark, state.nextPlayer) : null;
+  const playerProfiles =
+    playerStatus && multiplayerSnapshot
+      ? playerStatus.map((player) => ({
+          ...player,
+          participantId: multiplayerSnapshot.state.players[player.mark],
+        }))
+      : null;
 
   const turnLabel =
     rematchMessage ??
@@ -95,23 +104,16 @@ export function App() {
             <span className="tag">Featured</span>
           </div> */}
           {/* <p className="muted">A quick classic to play together while you talk.</p> */}
-          {playerStatus && (
+          {playerProfiles && (
             <div className="player-strip" role="group" aria-label="Player turn status">
-              {playerStatus.map((player) => (
-                <div
-                  className={`player-chip${player.isActive ? ' player-chip--active' : ''}`}
+              {playerProfiles.map((player) => (
+                <PlayerProfileCard
                   key={player.label}
-                  aria-current={player.isActive ? 'step' : undefined}
-                >
-                  <span
-                    className={`player-mark player-mark--${player.mark.toLowerCase()}`}
-                    aria-hidden="true"
-                  >
-                    {player.mark}
-                  </span>
-                  <span className="player-label">{player.label}</span>
-                  <span className="player-turn">{player.isActive ? 'Your turn' : 'Waiting'}</span>
-                </div>
+                  participantId={player.participantId}
+                  mark={player.mark}
+                  label={player.label}
+                  isActive={player.isActive}
+                />
               ))}
             </div>
           )}

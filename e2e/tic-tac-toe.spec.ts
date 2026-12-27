@@ -28,6 +28,16 @@ test('standalone game stays within a narrow mobile viewport', async ({ page }) =
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
 });
 
+test('keeps the board capped at 320px on narrow landscape screens', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 650 });
+  await page.goto(gameUrl);
+  await expect(page.getByRole('group', { name: 'Tic-Tac-Toe board' })).toBeVisible();
+
+  const boardWidth = await page.locator('.board').evaluate((board) =>
+    board.getBoundingClientRect().width,
+  );
+  expect(boardWidth).toBeLessThanOrEqual(320);
+});
 
 test('desktop Free4Talk embed keeps the full board visible in a 500px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 500 });
