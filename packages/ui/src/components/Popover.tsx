@@ -8,6 +8,7 @@ import {
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { cn } from '../lib/cn';
 
@@ -16,8 +17,8 @@ interface PopoverContextValue {
   id: string;
   open: boolean;
   setOpen: (open: boolean) => void;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  contentRef: React.RefObject<HTMLDivElement | null>;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  contentRef: RefObject<HTMLDivElement | null>;
 }
 const PopoverContext = createContext<PopoverContextValue | null>(null);
 function usePopoverContext(name: string) {
@@ -50,7 +51,7 @@ export function Popover({ open: controlledOpen, defaultOpen = false, onOpenChang
   );
 }
 
-export interface PopoverTriggerProps extends ButtonHTMLAttributes<HTMLButtonElement> {}
+export type PopoverTriggerProps = ButtonHTMLAttributes<HTMLButtonElement>;
 export function PopoverTrigger({ className, onClick, ...props }: PopoverTriggerProps) {
   const context = usePopoverContext('PopoverTrigger');
   return (
@@ -63,7 +64,7 @@ export function PopoverTrigger({ className, onClick, ...props }: PopoverTriggerP
 
 export interface PopoverContentProps extends HTMLAttributes<HTMLDivElement> {
   align?: PopoverAlign;
-  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onEscapeKeyDown?: (event: WindowEventMap['keydown']) => void;
 }
 export function PopoverContent({ align = 'center', className, onKeyDown, onEscapeKeyDown, ...props }: PopoverContentProps) {
   const context = usePopoverContext('PopoverContent');
@@ -76,7 +77,7 @@ export function PopoverContent({ align = 'center', className, onKeyDown, onEscap
       if (context.contentRef.current?.contains(target) || context.triggerRef.current?.contains(target)) return;
       context.setOpen(false);
     };
-    const onDocumentKeyDown = (event: KeyboardEvent) => {
+    const onDocumentKeyDown = (event: WindowEventMap['keydown']) => {
       if (event.key !== 'Escape') return;
       onEscapeKeyDown?.(event);
       if (!event.defaultPrevented) {
