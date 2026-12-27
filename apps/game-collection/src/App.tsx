@@ -92,8 +92,8 @@ export function App() {
             <strong className="turn-status" aria-live="polite">
               {host.connected && host.ready && !multiplayer.isReady ? 'Waiting for a second player' : turnLabel}
             </strong>
-            {#if multiplayer.isReady && state.status !== 'playing'}
-              {rematch?.status === 'pending' ? (
+            {multiplayer.isReady && state.status !== 'playing' ? (
+              rematch?.status === 'pending' ? (
                 rematch.requestedBy === host.me?.id ? (
                   <Button variant="secondary" onClick={() => multiplayer.dispatch({ type: 'REMATCH_CANCEL' })}>Cancel request</Button>
                 ) : (
@@ -104,7 +104,7 @@ export function App() {
                 )
               ) : (
                 <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_REQUEST' })}>Request rematch</Button>
-              )}
+              )
             ) : !host.connected ? (
               <Button variant="secondary" onClick={reset}>New game</Button>
             ) : null}
