@@ -322,4 +322,59 @@ describe('authoritative multiplayer session', () => {
     expect(listener).not.toHaveBeenCalled();
     expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
   });
+
+  it('ignores duplicate and out-of-order actions from the same peer', () => {
+    const h = createTransport();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'),
+      localPlayerId: 'owner',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+
+    const first = { ...makeEnvelope('SESSION_ACTION', { amount: 2 }, 'guest'), sequence: 4 };
+    h.emit(first);
+    h.emit(first);
+    h.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 100 }, 'guest'), sequence: 3 });
+    h.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 3 }, 'guest'), sequence: 5 });
+
+    expect(owner.getSnapshot().state.count).toBe(5);
+    expect(owner.getSnapshot().revision).toBe(2);
+    owner.dispose();
+  });
+
+  it('keeps the recovered snapshot baseline when delayed duplicate or older snapshots arrive', () => {
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 2),
+      localPlayerId: 'guest',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+
+    expect(guest.requestSnapshot()).toBe(true);
+    const recovered = {
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 5), state: { count: 8 } }, 'owner'),
+      sequence: 10,
+    };
+    h.emit(recovered);
+    h.emit(recovered);
+    h.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 7 } }, 'owner'),
+      sequence: 9,
+    });
+
+    expect(guest.isSynchronized()).toBe(true);
+    expect(guest.getSnapshot()).toEqual({
+      ...makeSnapshot('owner', 5),
+      state: { count: 8 },
+    });
+    guest.dispose();
+  });
 });
