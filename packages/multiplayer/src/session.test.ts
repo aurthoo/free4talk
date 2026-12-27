@@ -39,7 +39,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
-      isAction, validateAction: (_state, action) => action.amount > 0,
+      isAction, isState: (value): value is State => typeof value === 'object' && value !== null && 'count' in value && typeof value.count === 'number', validateAction: (_state, action) => action.amount > 0,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       now: () => 123, createMessageId: (sequence) => `owner:${sequence}`,
     });
