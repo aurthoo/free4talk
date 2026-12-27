@@ -1,5 +1,3 @@
-import type { PlayerId } from '@free4talk/game-sdk';
-
 /** Stable, privacy-safe multiplayer diagnostic identifiers. */
 export type MultiplayerDiagnosticCode =
   | 'transport.message_rejected'
