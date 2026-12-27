@@ -269,6 +269,45 @@ describe('authoritative multiplayer session', () => {
     session.dispose();
   });
 
+
+  it('reports snapshot recovery retries, timeout, and received snapshots', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'),
+      localPlayerId: 'guest',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500,
+      snapshotRequestMaxAttempts: 1,
+      onDiagnostic,
+    });
+
+    guest.requestSnapshot();
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'session.snapshot_requested',
+      level: 'info',
+    }));
+    vi.advanceTimersByTime(500);
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'session.snapshot_timeout',
+      level: 'error',
+    }));
+
+    guest.requestSnapshot();
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', makeSnapshot('owner', 2), 'owner'), sequence: 2 });
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'session.snapshot_received',
+      level: 'info',
+      details: { revision: 2 },
+    }));
+    guest.dispose();
+  });
+
   it('cleans up transport and state listeners on dispose', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
