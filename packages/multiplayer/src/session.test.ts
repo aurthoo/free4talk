@@ -64,6 +64,56 @@ describe('authoritative multiplayer session', () => {
     }));
   });
 
+  it('passes one authoritative timestamp to validation and reduction', () => {
+    const h = createTransport();
+    const validateAction = vi.fn(() => true);
+    const reduce = vi.fn((state: State, action: Action) => ({ count: state.count + action.amount }));
+    const now = vi.fn().mockReturnValueOnce(123).mockReturnValueOnce(456);
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'),
+      localPlayerId: 'owner',
+      transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
+      isAction,
+      isState,
+      validateAction,
+      reduce,
+      now,
+    });
+
+    session.dispatch({ amount: 2 });
+
+    expect(validateAction).toHaveBeenCalledWith({ count: 0 }, { amount: 2 }, 'owner', 123);
+    expect(reduce).toHaveBeenCalledWith({ count: 0 }, { amount: 2 }, 'owner', 123);
+    expect(session.getSnapshot().state).toEqual({ count: 2 });
+    session.dispose();
+  });
+
+  it('uses the OWNER timestamp when reducing a GUEST-submitted action', () => {
+    const h = createTransport();
+    const validateAction = vi.fn(() => true);
+    const reduce = vi.fn((state: State, action: Action) => ({ count: state.count + action.amount }));
+    const now = vi.fn().mockReturnValueOnce(789).mockReturnValueOnce(900);
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'),
+      localPlayerId: 'owner',
+      transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
+      isAction,
+      isState,
+      validateAction,
+      reduce,
+      now,
+    });
+
+    h.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 3 }, 'guest'), sentAt: 1 });
+
+    expect(validateAction).toHaveBeenCalledWith({ count: 0 }, { amount: 3 }, 'guest', 789);
+    expect(reduce).toHaveBeenCalledWith({ count: 0 }, { amount: 3 }, 'guest', 789);
+    expect(session.getSnapshot().state).toEqual({ count: 3 });
+    session.dispose();
+  });
+
   it('contains OWNER snapshot broadcast failures after committing an accepted action', () => {
     const h = createTransport();
     const onDiagnostic = vi.fn();

@@ -31,6 +31,8 @@ jobs:
         include:
           - app: tic-tac-toe
             pages_project: free4talk-tic-tac-toe
+          - app: chess
+            pages_project: free4talk-chess
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

@@ -12,8 +12,8 @@ export interface AuthoritativeSessionOptions<TState, TAction> {
   readonly transport: GameTransport;
   readonly isAction: (value: unknown) => value is TAction;
   readonly isState: (value: unknown) => value is TState;
-  readonly validateAction: (state: TState, action: TAction, senderId: PlayerId) => boolean;
-  readonly reduce: (state: TState, action: TAction, senderId: PlayerId) => TState;
+  readonly validateAction: (state: TState, action: TAction, senderId: PlayerId, nowMs: number) => boolean;
+  readonly reduce: (state: TState, action: TAction, senderId: PlayerId, nowMs: number) => TState;
   /** True when the sender currently holds an assigned seat in the game state. */
   readonly isAuthorizedParticipant: (state: TState, senderId: PlayerId) => boolean;
   readonly now?: () => number;
@@ -150,7 +150,8 @@ export function createAuthoritativeSession<TState, TAction>(
 
   const applyAction = (action: TAction, senderId: PlayerId): boolean => {
     if (disposed || snapshot.ownerId !== options.localPlayerId) return false;
-    if (!options.validateAction(snapshot.state, action, senderId)) {
+    const actionTime = now();
+    if (!options.validateAction(snapshot.state, action, senderId, actionTime)) {
       options.onDiagnostic?.({ code: 'session.action_rejected', level: 'warning', details: { reason: 'validation_failed' } });
       return false;
     }
@@ -158,7 +159,7 @@ export function createAuthoritativeSession<TState, TAction>(
       sessionId: snapshot.sessionId,
       revision: snapshot.revision + 1,
       ownerId: snapshot.ownerId,
-      state: options.reduce(snapshot.state, action, senderId),
+      state: options.reduce(snapshot.state, action, senderId, actionTime),
     };
     publish(next);
     broadcastSnapshot();
