@@ -58,6 +58,8 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
     <li
       className={cn('f4t-toast', `f4t-toast--${variant}`)}
       data-toast-id={item.id}
+      role={variant === 'error' ? 'alert' : 'status'}
+      aria-describedby={item.description ? descriptionId : undefined}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
