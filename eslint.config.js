@@ -20,12 +20,14 @@ export default [
   {
     files: [
       'apps/game-collection/src/**/*.{ts,tsx}',
+      'apps/tic-tac-toe/src/**/*.{ts,tsx}',
       'packages/device-capabilities/src/**/*.{ts,tsx}',
       'packages/ui/src/**/*.{ts,tsx}',
     ],
     languageOptions: {
       globals: {
         console: 'readonly',
+        URL: 'readonly',
         document: 'readonly',
         navigator: 'readonly',
         window: 'readonly',
