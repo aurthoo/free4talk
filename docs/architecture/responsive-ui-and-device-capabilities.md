@@ -1,0 +1,38 @@
+# Responsive UI and device capabilities
+
+The collection uses shared workspace packages so every game inherits the same interaction and accessibility baseline.
+
+## Shared packages
+
+- `@free4talk/ui`: accessible button, panel, and status primitives plus shared design tokens.
+- `@free4talk/device-capabilities`: feature detection for touch/coarse pointer, orientation, reduced motion, standalone display mode, online state, vibration, and optional motion-sensor permission.
+
+## Responsive design rules
+
+- Mobile-first layouts; use fluid grids and CSS `clamp()` rather than device-specific fixed widths.
+- Support narrow 320px viewports, portrait and landscape, tablets, laptops, and large desktop screens.
+- Respect `env(safe-area-inset-*)` for notched devices and embedded/full-screen layouts.
+- Interactive targets are at least 44px high; use `touch-action: manipulation` for game controls.
+- Never rely on hover. Hover enhancements are only enabled for fine pointers.
+- All controls must work with keyboard, touch, mouse, and assistive technology.
+- Honor `prefers-reduced-motion`; do not communicate game state by color alone.
+- Avoid remote font or icon dependencies for essential rendering; system fonts keep the app usable offline and inside constrained host webviews.
+
+## Device and sensor policy
+
+Capability detection is not the same as permission. Vibration is only triggered by a direct gameplay interaction. Motion sensors are not started automatically: call `requestMotionPermission()` from an explicit user gesture, explain why the feature is needed, and provide a non-sensor fallback. Do not collect or transmit sensor readings unless a game has a clear user-facing need and an explicit privacy review.
+
+Orientation is informational only. Games must remain usable in either orientation; do not force screen rotation.
+
+## Browser compatibility
+
+Use progressive enhancement and feature detection rather than user-agent sniffing. Unsupported APIs return a safe fallback. Re-check capabilities on resize, orientation changes, online/offline events, and media-query changes. Test current Safari on iOS, Chrome on Android, Firefox, and Chromium-based desktop browsers.
+
+## Game author checklist
+
+1. Use shared `Button` and `Panel` primitives where applicable.
+2. Keep game rules independent of DOM, sensors, and host APIs.
+3. Keep the playable area fluid and preserve board aspect ratios.
+4. Provide visible focus states, accessible names, and live status announcements.
+5. Support reduced motion and no-hover input.
+6. Test 320px, 375px, 768px, 1024px, and wide desktop viewports in portrait and landscape.
