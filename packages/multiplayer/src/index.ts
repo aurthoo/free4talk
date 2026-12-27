@@ -42,3 +42,5 @@ export * from './free4talk-transport';
 export * from './session';
 
 export * from './room-generation';
+
+export * from './diagnostics';
