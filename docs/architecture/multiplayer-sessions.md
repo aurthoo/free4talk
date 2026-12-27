@@ -50,3 +50,10 @@ A rematch is a synchronized, consent-based action sequence. Either player may re
 ## Room departure states
 
 The host-session layer derives a room status from the latest host-authenticated `ME` identity and `PARTICIPANT_LIST` roster. A guest whose roster no longer contains an OWNER is shown an explicit host-left state; an OWNER without a GUEST is shown as waiting for an opponent. If the local participant is absent from the roster, the UI reports rejoining rather than treating the room as ready. No client automatically assumes OWNER authority when the OWNER leaves. A new OWNER must be assigned by the host and delivered through the normal host identity and roster events before a multiplayer session can be created.
+
+
+## Room generation handshake
+
+Free4Talk's current embedded-game protocol does not expose a stable room identifier. Tic-Tac-Toe therefore uses an OWNER-generated session generation rather than deriving the game session ID from participant identity alone. The OWNER creates a fresh opaque generation token when its host-session lifecycle initializes. A GUEST sends a direct TCP bootstrap request containing both expected participant IDs and a per-lifecycle request nonce; the OWNER responds with the current generation. The GUEST accepts the response only when it arrives from the host-authenticated OWNER and matches its request nonce and both participant IDs, then requests the authoritative game snapshot using that generation ID. Bootstrap messages use a separate message kind and are rejected by the normal game-envelope parser.
+
+This protects against delayed bootstrap responses from an earlier guest lifecycle and prevents a later OWNER initialization from reusing the same deterministic session ID. It does not create a host-authoritative room identity: if Free4Talk transitions rooms without emitting any observable lifecycle or participant change, the embedded app cannot know that a new room began. A future host-protocol room ID or explicit room-transition event remains the definitive solution.
