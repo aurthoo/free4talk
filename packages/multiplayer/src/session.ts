@@ -181,10 +181,17 @@ export function createAuthoritativeSession<TState, TAction>(
         (message.payload.knownRevision as number) < 0 || message.senderId === options.localPlayerId) return;
       // A reconnecting participant may restart its local sequence counter.
       lastSequenceBySender.set(message.senderId, message.sequence);
-      options.transport.sendReliable(
-        createEnvelope(SNAPSHOT_MESSAGE, snapshot),
-        [message.senderId],
-      );
+      try {
+        const sent = options.transport.sendReliable(
+          createEnvelope(SNAPSHOT_MESSAGE, snapshot),
+          [message.senderId],
+        );
+        if (!sent) {
+          options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_response' } });
+        }
+      } catch {
+        options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_response' } });
+      }
       return;
     }
     if (message.sequence > lastSequence) lastSequenceBySender.set(message.senderId, message.sequence);
