@@ -61,3 +61,7 @@ This protects against delayed bootstrap responses from an earlier guest lifecycl
 The multiplayer package also includes an in-memory two-client integration test that exercises the bootstrap request/response over the Free4Talk transport adapter, the GUEST's authoritative snapshot recovery, and a guest action round-trip through OWNER validation and snapshot broadcast. A separate stale-lifecycle assertion verifies that a response carrying an earlier request nonce is ignored.
 
 The integration suite also runs two independent session generations concurrently for the same OWNER/GUEST identities. It verifies that actions and delayed snapshots from one generation do not mutate the other generation's state, covering the repeated-participant room-isolation case that deterministic participant-derived IDs could not distinguish.
+
+## Reconnect race protection
+
+Host-session subscriptions are fenced by a monotonically increasing local lifecycle generation. Disconnect invalidates the active generation before unsubscribing, so a callback already queued by the previous bridge connection cannot overwrite the new participant identity. Multiplayer sessions similarly mark themselves disposed before transport cleanup; already-queued transport callbacks, new dispatches, and snapshot requests are ignored after disposal. These guards protect local lifecycle boundaries. They do not substitute for a host-provided room ID or event generation token, which would be required to correlate host events across otherwise indistinguishable room transitions.
