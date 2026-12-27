@@ -43,12 +43,16 @@ const isState = (value: unknown): value is State =>
   typeof value === 'object' && value !== null &&
   'count' in value && typeof value.count === 'number' && Number.isFinite(value.count);
 
+/** Permissive fixture predicate: generic coordinator tests do not exercise seat assignment. */
+const authorizeEveryone = (): boolean => true;
+
 describe('authoritative multiplayer session', () => {
   afterEach(() => { vi.useRealTimers(); });
   it('validates, reduces and broadcasts actions at the OWNER', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: (_state, action) => action.amount > 0,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       now: () => 123, createMessageId: (sequence) => `owner:${sequence}`,
@@ -65,6 +69,7 @@ describe('authoritative multiplayer session', () => {
     const onDiagnostic = vi.fn();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       onDiagnostic,
@@ -89,6 +94,7 @@ describe('authoritative multiplayer session', () => {
     const onDiagnostic = vi.fn();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       onDiagnostic,
@@ -114,6 +120,7 @@ describe('authoritative multiplayer session', () => {
     const owner = createAuthoritativeSession<State, Action>({
       initialSnapshot: { ...makeSnapshot('owner', 4), state: { count: 9 } },
       localPlayerId: 'owner', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       onDiagnostic,
@@ -137,6 +144,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -152,6 +160,7 @@ describe('authoritative multiplayer session', () => {
     const validateAction = vi.fn(() => false);
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -166,6 +175,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -184,12 +194,14 @@ describe('authoritative multiplayer session', () => {
     const owner = createAuthoritativeSession<State, Action>({
       initialSnapshot: { ...makeSnapshot('owner', 4), state: { count: 9 } },
       localPlayerId: 'owner', transport: ownerHarness.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner', 3),
       localPlayerId: 'guest', transport: guestHarness.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -211,10 +223,48 @@ describe('authoritative multiplayer session', () => {
     expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 9 } });
   });
 
+  it('rejects snapshot requests from unassigned participants', () => {
+    const ownerHarness = createTransport();
+    const onDiagnostic = vi.fn();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: { ...makeSnapshot('owner', 4), state: { count: 9 } },
+      localPlayerId: 'owner', transport: ownerHarness.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      isAuthorizedParticipant: (_state, senderId) => senderId === 'guest',
+      onDiagnostic,
+    });
+
+    // An authorized GUEST request still receives the current snapshot.
+    ownerHarness.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 1 }, 'guest'));
+    const response = ownerHarness.sendReliable.mock.calls[0]?.[0];
+    if (!response) throw new Error('Expected OWNER to respond to the authorized guest.');
+    expect(response).toMatchObject({
+      type: 'SESSION_SNAPSHOT',
+      payload: { revision: 4, state: { count: 9 } },
+    });
+
+    // A host-authenticated but unassigned sender receives no response.
+    ownerHarness.sendReliable.mockClear();
+    onDiagnostic.mockClear();
+    ownerHarness.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 1 }, 'spectator'),
+      sequence: 2,
+    });
+    expect(ownerHarness.sendReliable).not.toHaveBeenCalled();
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'session.message_rejected',
+      level: 'warning',
+      details: { reason: 'unauthorized_sender', messageType: 'SESSION_SNAPSHOT_REQUEST' },
+    });
+    owner.dispose();
+  });
+
   it('does not accept unsolicited stale snapshots or malformed recovery requests', () => {
     const h = createTransport();
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner', 3), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -238,6 +288,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner', 4), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       snapshotRequestTimeoutMs: 1_000,
@@ -270,6 +321,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       snapshotRequestTimeoutMs: 500,
@@ -293,6 +345,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner', 2), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       snapshotRequestTimeoutMs: 1_000,
@@ -310,6 +363,7 @@ describe('authoritative multiplayer session', () => {
     const ownerHarness = createTransport();
     const owner = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: ownerHarness.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -327,6 +381,7 @@ describe('authoritative multiplayer session', () => {
       initialSnapshot: makeSnapshot('owner'),
       localPlayerId: 'owner',
       transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction,
       isState,
       validateAction: () => true,
@@ -356,6 +411,7 @@ describe('authoritative multiplayer session', () => {
       initialSnapshot: makeSnapshot('owner'),
       localPlayerId: 'guest',
       transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction,
       isState,
       validateAction: () => true,
@@ -393,6 +449,7 @@ describe('authoritative multiplayer session', () => {
       initialSnapshot: makeSnapshot('owner', 3),
       localPlayerId: 'guest',
       transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction,
       isState,
       validateAction: () => true,
@@ -436,6 +493,7 @@ describe('authoritative multiplayer session', () => {
     const onDiagnostic = vi.fn();
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner', 2), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       snapshotRequestTimeoutMs: 500, snapshotRequestMaxAttempts: 2, onDiagnostic,
@@ -457,6 +515,7 @@ describe('authoritative multiplayer session', () => {
     h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       snapshotRequestTimeoutMs: 500, snapshotRequestMaxAttempts: 2,
@@ -478,6 +537,7 @@ describe('authoritative multiplayer session', () => {
     const onDiagnostic = vi.fn();
     const guest = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       snapshotRequestTimeoutMs: 500, onDiagnostic,
@@ -504,6 +564,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
@@ -522,6 +583,7 @@ describe('authoritative multiplayer session', () => {
       initialSnapshot: makeSnapshot('owner'),
       localPlayerId: 'owner',
       transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction,
       isState,
       validateAction: () => true,
@@ -552,6 +614,7 @@ describe('authoritative multiplayer session', () => {
       initialSnapshot: makeSnapshot('owner', 2),
       localPlayerId: 'guest',
       transport: h.transport,
+      isAuthorizedParticipant: authorizeEveryone,
       isAction,
       isState,
       validateAction: () => true,

@@ -117,7 +117,8 @@ export function isTicTacToeMultiplayerState(
   return true;
 }
 
-function isPlayer(state: TicTacToeMultiplayerState, senderId: PlayerId): boolean {
+/** True when the sender currently holds the X or O seat in this game state. */
+export function isTicTacToeParticipant(state: TicTacToeMultiplayerState, senderId: PlayerId): boolean {
   return state.players.X === senderId || state.players.O === senderId;
 }
 
@@ -126,7 +127,7 @@ export function validateTicTacToeMove(
   action: TicTacToeMultiplayerAction,
   senderId: PlayerId,
 ): boolean {
-  if (!isPlayer(state, senderId)) return false;
+  if (!isTicTacToeParticipant(state, senderId)) return false;
   switch (action.type) {
     case 'MOVE':
       return isTicTacToeMoveAction(action) &&
