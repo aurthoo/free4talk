@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Free4TalkHostEvent, Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
 import {
   createAuthoritativeSession,
@@ -32,6 +32,7 @@ export function useFree4TalkTicTacToeSession(
   host: Free4TalkHostSessionSnapshot,
 ) {
   const [view, setView] = useState<SessionView | null>(null);
+  const cachedSnapshot = useRef<{ key: string; snapshot: SessionSnapshot<TicTacToeMultiplayerState> } | null>(null);
   const participantKey = useMemo(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
     [host.participants],
@@ -57,13 +58,17 @@ export function useFree4TalkTicTacToeSession(
       getRecipients: () => participants.filter((id) => id !== host.me?.id),
     });
     const initialState = createTicTacToeMultiplayerState(owner.id, guest.id);
+    const cached = cachedSnapshot.current;
+    const initialSnapshot = cached?.key === participantKey && cached.snapshot.ownerId === owner.id
+      ? cached.snapshot
+      : {
+          sessionId: `tic-tac-toe:${owner.id}`,
+          revision: 0,
+          ownerId: owner.id,
+          state: initialState,
+        };
     const session = createAuthoritativeSession({
-      initialSnapshot: {
-        sessionId: `tic-tac-toe:${owner.id}`,
-        revision: 0,
-        ownerId: owner.id,
-        state: initialState,
-      },
+      initialSnapshot,
       localPlayerId: host.me.id,
       transport,
       isAction: isTicTacToeMoveAction,
@@ -73,10 +78,13 @@ export function useFree4TalkTicTacToeSession(
     });
     setView({ snapshot: session.getSnapshot(), session });
     const unsubscribe = session.subscribe((snapshot) => {
+      cachedSnapshot.current = { key: participantKey, snapshot };
       setView((current) => current?.session === session ? { snapshot, session } : current);
     });
+    session.requestSnapshot();
 
     return () => {
+      cachedSnapshot.current = { key: participantKey, snapshot: session.getSnapshot() };
       unsubscribe();
       session.dispose();
     };
@@ -89,6 +97,6 @@ export function useFree4TalkTicTacToeSession(
   return {
     snapshot: view?.snapshot ?? null,
     dispatch,
-    isReady: view !== null,
+    isReady: view !== null && view.session.isSynchronized(),
   };
 }
