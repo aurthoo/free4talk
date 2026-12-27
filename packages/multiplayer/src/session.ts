@@ -105,18 +105,21 @@ export function createAuthoritativeSession<TState, TAction>(
     if (!message.messageId.trim() || !message.senderId.trim() ||
       !Number.isSafeInteger(message.sequence) || message.sequence < 0) return;
     const lastSequence = lastSequenceBySender.get(message.senderId) ?? -1;
-    if (message.sequence <= lastSequence) return;
-    lastSequenceBySender.set(message.senderId, message.sequence);
+    const isRecoveryResponse = message.type === SNAPSHOT_MESSAGE && awaitingSnapshot;
+    if (message.type !== SNAPSHOT_REQUEST_MESSAGE && !isRecoveryResponse && message.sequence <= lastSequence) return;
     if (message.type === SNAPSHOT_REQUEST_MESSAGE) {
       if (snapshot.ownerId !== options.localPlayerId || !isRecord(message.payload) ||
         !Number.isSafeInteger(message.payload.knownRevision) ||
         (message.payload.knownRevision as number) < 0 || message.senderId === options.localPlayerId) return;
+      // A reconnecting participant may restart its local sequence counter.
+      lastSequenceBySender.set(message.senderId, message.sequence);
       options.transport.sendReliable(
         createEnvelope(SNAPSHOT_MESSAGE, snapshot),
         [message.senderId],
       );
       return;
     }
+    if (message.sequence > lastSequence) lastSequenceBySender.set(message.senderId, message.sequence);
     if (message.type === ACTION_MESSAGE) {
       if (snapshot.ownerId !== options.localPlayerId || !options.isAction(message.payload)) return;
       applyAction(message.payload, message.senderId);
@@ -125,6 +128,7 @@ export function createAuthoritativeSession<TState, TAction>(
     if (message.type !== SNAPSHOT_MESSAGE || message.senderId !== snapshot.ownerId) return;
     const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId, options.isState);
     if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) return;
+    if (awaitingSnapshot) lastSequenceBySender.set(message.senderId, message.sequence);
     awaitingSnapshot = false;
     hasReceivedOwnerSnapshot = true;
     publish(next);
