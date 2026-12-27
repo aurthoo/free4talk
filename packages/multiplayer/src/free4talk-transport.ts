@@ -1,6 +1,7 @@
 import type { PlayerId } from '@free4talk/game-sdk';
 import type { Free4TalkHostEvent } from '@free4talk/free4talk-bridge';
 import type { GameEnvelope, GameTransport } from './index';
+import type { MultiplayerDiagnosticSink } from './diagnostics';
 
 export interface Free4TalkTransportBridge {
   sendTcpMessage(to: string | readonly string[], data: unknown): boolean;
@@ -12,6 +13,7 @@ export interface Free4TalkTransportOptions {
   readonly bridge: Free4TalkTransportBridge;
   readonly localPlayerId: PlayerId;
   readonly getRecipients: () => readonly PlayerId[];
+  readonly onDiagnostic?: MultiplayerDiagnosticSink;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,12 +52,20 @@ export function createFree4TalkTransport(options: Free4TalkTransportOptions): Ga
   };
 
   const send = <T>(message: GameEnvelope<T>, protocol: 'TCP' | 'UDP', to?: readonly PlayerId[]) => {
-    if (message.senderId !== options.localPlayerId) return false;
+    if (message.senderId !== options.localPlayerId) {
+      options.onDiagnostic?.({ code: 'transport.message_rejected', level: 'warning', details: { reason: 'sender_mismatch' } });
+      return false;
+    }
     const targetIds = recipients(to);
-    if (targetIds.length === 0) return false;
-    return protocol === 'TCP'
+    if (targetIds.length === 0) {
+      options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'no_recipients', protocol } });
+      return false;
+    }
+    const sent = protocol === 'TCP'
       ? options.bridge.sendTcpMessage(targetIds, message)
       : options.bridge.sendUdpMessage(targetIds, message);
+    if (!sent) options.onDiagnostic?.({ code: 'transport.send_failed', level: 'error', details: { protocol, recipientCount: targetIds.length } });
+    return sent;
   };
 
   return {
@@ -70,6 +80,7 @@ export function createFree4TalkTransport(options: Free4TalkTransportOptions): Ga
         if (event.cmd !== 'MESSAGE' || !event.from || event.data === undefined) return;
         const envelope = parseIncomingEnvelope(event.data, event.from);
         if (envelope) handler(envelope);
+        else options.onDiagnostic?.({ code: 'transport.message_rejected', level: 'warning', details: { reason: 'invalid_envelope' } });
       });
     },
   };
