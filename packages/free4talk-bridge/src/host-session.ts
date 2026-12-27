@@ -74,6 +74,37 @@ export function getFree4TalkRoomStatus(
   return 'ready';
 }
 
+
+export interface Free4TalkGameAssignment {
+  readonly owner: Free4TalkParticipant;
+  readonly guest: Free4TalkParticipant;
+  readonly local: Free4TalkParticipant;
+}
+
+/**
+ * Returns a game assignment only when the current host identity and complete
+ * two-player roster agree. Any replacement, role transition, or extra player
+ * invalidates the assignment until a fresh consistent roster is received.
+ */
+export function getFree4TalkGameAssignment(
+  snapshot: Free4TalkHostSessionSnapshot,
+): Free4TalkGameAssignment | null {
+  if (!snapshot.connected || !snapshot.ready || !snapshot.me) return null;
+  if (snapshot.participants.length !== 2) return null;
+
+  const owner = snapshot.participants.find((participant) => participant.role === 'OWNER');
+  const guest = snapshot.participants.find((participant) => participant.role === 'GUEST');
+  if (!owner || !guest || owner.id === guest.id) return null;
+
+  const local = snapshot.participants.find(
+    (participant) =>
+      participant.id === snapshot.me?.id && participant.role === snapshot.me?.role,
+  );
+  if (!local) return null;
+
+  return { owner, guest, local };
+}
+
 /** Owns the verified Free4Talk host lifecycle and exposes immutable room state. */
 export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
   let snapshot: Free4TalkHostSessionSnapshot = {
