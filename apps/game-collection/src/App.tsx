@@ -4,7 +4,7 @@ import { Panel } from '@free4talk/ui';
 
 export function App() {
   return (
-    <main className="shell">
+    <main className="shell min-h-screen">
       <header className="topbar">
         <div>
           <p className="eyebrow">FREE4TALK APP STORE</p>
