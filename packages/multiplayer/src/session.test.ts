@@ -7,7 +7,7 @@ type Action = { amount: number };
 
 function createTransport() {
   let handler: ((message: GameEnvelope) => void) | undefined;
-  const sendReliable = vi.fn(() => true);
+  const sendReliable = vi.fn((_message: GameEnvelope, _to?: readonly string[]) => true);
   const sendEphemeral = vi.fn(() => true);
   const transport: GameTransport = {
     sendReliable, sendEphemeral,
@@ -121,7 +121,8 @@ describe('authoritative multiplayer session', () => {
     expect(request).toMatchObject({ type: 'SESSION_SNAPSHOT_REQUEST', payload: { knownRevision: 7 } });
 
     ownerHarness.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 7 }, 'guest'));
-    const response = ownerHarness.sendReliable.mock.calls[0]?.[0] as GameEnvelope;
+    const response = ownerHarness.sendReliable.mock.calls[0]?.[0];
+    if (!response) throw new Error('Expected OWNER to respond with a snapshot.');
     expect(response).toMatchObject({
       type: 'SESSION_SNAPSHOT',
       payload: { revision: 4, state: { count: 9 } },
