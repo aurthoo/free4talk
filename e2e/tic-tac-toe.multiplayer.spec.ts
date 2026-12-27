@@ -87,6 +87,13 @@ async function createHostClient(
     const response = await route.fetch({ url: targetUrl });
     await route.fulfill({ response });
   });
+  await page.route(`${hostOrigin}/external-app-client.html**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html><body><div aria-label="Free4Talk profile placeholder"></div></body></html>',
+    }),
+  );
   await page.route(hostUrl, (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: hostHarness }),
   );
@@ -198,7 +205,7 @@ test('a reconnected guest recovers the live game and completes rematch decisions
     await expect(ownerGame.getByRole('button', { name: 'Cell 1: X' })).toBeVisible();
 
     // The requester can cancel a pending rematch without resetting the game.
-    await guestGame.getByRole('button', { name: 'Request rematch' }).click();
+    await ownerGame.getByRole('button', { name: 'Request rematch' }).click();
     await expect(ownerGame.getByRole('button', { name: 'Cancel request' })).toBeVisible();
     await ownerGame.getByRole('button', { name: 'Cancel request' }).click();
     await expect(guestGame.getByRole('button', { name: 'Request rematch' })).toBeVisible();
