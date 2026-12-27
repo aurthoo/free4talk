@@ -1,12 +1,9 @@
 .shell { width: min(var(--f4t-content-width), calc(100% - 32px)); margin: 0 auto; padding: max(32px, env(safe-area-inset-top)) 0 max(32px, env(safe-area-inset-bottom)); }
-.topbar { margin-bottom: 28px; }
+.catalog-title { margin-bottom: 24px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
 h1, h2 { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; letter-spacing: -.04em; }
-h1 { font-size: clamp(2.3rem, 6vw, 3.5rem); }
 h2 { margin-top: 8px; font-size: 1.5rem; }
-.eyebrow, .category { color: #8da6c7; font-size: .7rem; font-weight: 800; letter-spacing: .13em; }
-.eyebrow { margin: 0 0 8px; }
+.category { color: #8da6c7; font-size: .7rem; font-weight: 800; letter-spacing: .13em; }
 .muted { color: var(--f4t-color-muted); line-height: 1.65; }
-.intro { margin-top: 8px; }
 .catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .game-card { min-width: 0; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

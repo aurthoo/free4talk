@@ -65,14 +65,6 @@ export function App() {
   return (
     <main className="shell min-h-screen">
       <header className="topbar">
-        <div className="brand-lockup">
-          <span className="brand-mark" aria-hidden="true">F</span>
-          <div>
-            <p className="eyebrow">FREE4TALK GAME</p>
-            <h1>Tic-Tac-Toe</h1>
-            <p className="muted intro">Small games. Shared moments. One room.</p>
-          </div>
-        </div>
         <StatusBadge tone={multiplayer.isReady ? 'positive' : 'neutral'} role="status">
           <span className="status-dot" aria-hidden="true" />
           {hostStatus}
@@ -84,7 +76,7 @@ export function App() {
           <div className="card-heading">
             <div>
               <span className="category">BOARD GAME · 2 PLAYERS</span>
-              <h2>Tic-Tac-Toe</h2>
+              <h1>Tic-Tac-Toe</h1>
             </div>
             <span className="tag">Featured</span>
           </div>
@@ -170,7 +162,7 @@ export function App() {
           </div>
         </details>
       )}
-      <footer className="footer">Designed for phones, tablets, laptops, and desktop screens.</footer>
+      <footer className="footer">By Aurtho · Small games. Shared moments. One room.</footer>
     </main>
   );
 }
