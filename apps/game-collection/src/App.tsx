@@ -149,6 +149,28 @@ export function App() {
           </div>
         </Panel>
       </section>
+      {multiplayer.diagnostics.length > 0 && (
+        <details className="diagnostics">
+          <summary>
+            Multiplayer diagnostics
+            <span className="diagnostics-count">{multiplayer.diagnostics.length}</span>
+          </summary>
+          <div className="diagnostics-content" aria-live="polite">
+            <div className="diagnostics-heading">
+              <p className="muted">Recent connection and synchronization events. Participant details and message payloads are not recorded.</p>
+              <Button variant="secondary" onClick={multiplayer.clearDiagnostics}>Clear</Button>
+            </div>
+            <ol className="diagnostics-list">
+              {multiplayer.diagnostics.slice(-8).reverse().map((event) => (
+                <li key={event.id} data-level={event.level}>
+                  <span>{event.code}</span>
+                  <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString()}</time>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </details>
+      )}
       <footer className="footer">Designed for phones, tablets, laptops, and desktop screens.</footer>
     </main>
   );
