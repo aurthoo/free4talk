@@ -38,6 +38,8 @@
         "@free4talk/game-registry": "workspace:*",
         "@free4talk/game-sdk": "workspace:*",
         "@free4talk/tic-tac-toe": "workspace:*",
+        "@free4talk/ui": "workspace:*",
+        "@free4talk/device-capabilities": "workspace:*",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
       },
@@ -75,6 +77,20 @@
       "version": "0.1.0",
       "dependencies": {
         "@free4talk/game-sdk": "workspace:*",
+      },
+    },
+    "packages/ui": {
+      "name": "@free4talk/ui",
+      "version": "0.1.0",
+      "dependencies": {
+        "react": "^19.0.0",
+      },
+    },
+    "packages/device-capabilities": {
+      "name": "@free4talk/device-capabilities",
+      "version": "0.1.0",
+      "dependencies": {
+        "react": "^19.0.0",
       },
     },
   },
