@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-test('collection shell renders the first game', async ({ page }) => {
+test('catalogue lists games and links to independent deployments', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tic-Tac-Toe' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cell 1: empty' })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('independent deployment URL is not configured');
+  await expect(page.getByRole('button', { name: /Cell 1/ })).toHaveCount(0);
+  await expect(page.locator('.board')).toHaveCount(0);
 });
 
-test('layout stays usable across narrow, tablet, and desktop viewports', async ({ page }) => {
+test('catalogue layout stays usable across narrow, tablet, and desktop viewports', async ({ page }) => {
   const viewports = [
     { width: 320, height: 740 },
     { width: 375, height: 812 },
@@ -19,8 +21,9 @@ test('layout stays usable across narrow, tablet, and desktop viewports', async (
   await page.goto('/');
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
+    await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tic-Tac-Toe' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Cell 1: empty' })).toBeVisible();
+    await expect(page.locator('.game-card')).toBeVisible();
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       content: document.documentElement.scrollWidth,
@@ -29,16 +32,11 @@ test('layout stays usable across narrow, tablet, and desktop viewports', async (
   }
 });
 
-
-test('mobile room view prioritizes the playable game over secondary panels', async ({ page }) => {
+test('mobile catalogue keeps game discovery readable without embedding game runtime', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Tic-Tac-Toe' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cell 1: empty' })).toBeVisible();
-  await expect(page.locator('.info-card')).toBeHidden();
-  await expect(page.locator('.footer')).toBeHidden();
-  const board = await page.locator('.board').boundingBox();
-  expect(board).not.toBeNull();
-  expect(board!.width).toBeGreaterThan(250);
-  expect(board!.width).toBeLessThanOrEqual(360);
+  await expect(page.locator('.game-card')).toBeVisible();
+  await expect(page.locator('.board')).toHaveCount(0);
+  await expect(page.locator('.footer')).toBeVisible();
 });
