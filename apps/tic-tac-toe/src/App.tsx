@@ -6,6 +6,7 @@ import { Button, Panel, StatusBadge } from '@free4talk/ui';
 import { useDeviceCapabilities } from '@free4talk/device-capabilities';
 import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
 import { isLocalPlayerTurn } from './turn-access';
+import { getPlayerStatus } from './player-status';
 
 export function App() {
   const [soloState, setSoloState] = useState<TicTacToeState>(() => createInitialState());
@@ -51,6 +52,8 @@ export function App() {
     ? rematch.requestedBy === host.me?.id ? 'Waiting for opponent to accept' : 'Opponent requested a rematch'
     : null;
 
+  const playerStatus = multiplayer.isReady && localMark ? getPlayerStatus(localMark, state.nextPlayer) : null;
+
   const turnLabel = rematchMessage ?? (state.status === 'won'
     ? `${state.winner} wins`
     : state.status === 'draw'
@@ -86,6 +89,17 @@ export function App() {
             <span className="tag">Featured</span>
           </div>
           <p className="muted">A quick classic to play together while you talk.</p>
+          {playerStatus && (
+            <div className="player-strip" role="group" aria-label="Player turn status">
+              {playerStatus.map((player) => (
+                <div className={`player-chip${player.isActive ? ' player-chip--active' : ''}`} key={player.label} aria-current={player.isActive ? 'step' : undefined}>
+                  <span className={`player-mark player-mark--${player.mark.toLowerCase()}`} aria-hidden="true">{player.mark}</span>
+                  <span className="player-label">{player.label}</span>
+                  <span className="player-turn">{player.isActive ? 'Your turn' : 'Waiting'}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="board" role="group" aria-label="Tic-Tac-Toe board">
             {state.board.map((cell, index) => (
               <button
