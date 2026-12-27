@@ -21,7 +21,7 @@ export function App() {
       ? 'Connecting to Free4Talk'
       : multiplayer.isReady
         ? 'Multiplayer ready'
-        : 'Waiting for opponent';
+        : multiplayer.snapshot ? 'Synchronizing game' : 'Waiting for opponent';
   const canPlay = !host.connected || multiplayer.isReady;
 
   const play = (index: number) => {
@@ -90,7 +90,9 @@ export function App() {
           </div>
           <div className="game-footer">
             <strong className="turn-status" aria-live="polite">
-              {host.connected && host.ready && !multiplayer.isReady ? 'Waiting for a second player' : turnLabel}
+              {host.connected && host.ready && !multiplayer.isReady
+                ? multiplayer.snapshot ? 'Synchronizing game state' : 'Waiting for a second player'
+                : turnLabel}
             </strong>
             {multiplayer.isReady && state.status !== 'playing' ? (
               rematch?.status === 'pending' ? (
