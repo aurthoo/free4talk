@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { createFree4TalkBridge } from '@free4talk/free4talk-bridge';
-import { createFree4TalkHostSession } from '@free4talk/free4talk-bridge';
+import { createFree4TalkBridge, createFree4TalkHostSession } from '@free4talk/free4talk-bridge';
 
 export function useFree4TalkHostSession() {
   const [session] = useState(() => {
