@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Free4TalkHostEvent } from './index';
+import { createFree4TalkHostSession } from './host-session';
+
+function createBridgeHarness() {
+  const handlers = new Set<(event: Free4TalkHostEvent) => void>();
+  let connected = false;
+  let initialized = false;
+  return {
+    bridge: {
+      connect: vi.fn(() => { connected = true; }),
+      disconnect: vi.fn(() => { connected = false; initialized = false; }),
+      subscribe(handler: (event: Free4TalkHostEvent) => void) {
+        handlers.add(handler);
+        return () => handlers.delete(handler);
+      },
+      get isConnected() { return connected; },
+      get isInitialized() { return initialized; },
+    },
+    emit(event: Free4TalkHostEvent) {
+      if (event.cmd === 'READY') initialized = true;
+      handlers.forEach((handler) => handler(event));
+    },
+  };
+}
+
+function hostEvent(cmd: Free4TalkHostEvent['cmd'], data?: unknown): Free4TalkHostEvent {
+  return { cmd, data, raw: { cmd, data } };
+}
+
+describe('Free4talk host session', () => {
+  it('subscribes before connecting and waits for host READY', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+
+    expect(harness.bridge.connect).toHaveBeenCalledOnce();
+    expect(session.getSnapshot()).toMatchObject({ connected: true, ready: false });
+
+    harness.emit(hostEvent('READY'));
+    expect(session.getSnapshot().ready).toBe(true);
+  });
+
+  it('tracks ME, participant list, and display mode updates', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'owner-1', role: 'OWNER' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+      { id: '', role: 'GUEST' },
+      { id: 'unknown', role: 'MODERATOR' },
+    ]));
+    harness.emit(hostEvent('DISPLAY_MODE', 'MINIMIZED'));
+
+    expect(session.getSnapshot()).toMatchObject({
+      me: { id: 'owner-1', role: 'OWNER' },
+      isOwner: true,
+      participants: [
+        { id: 'owner-1', role: 'OWNER' },
+        { id: 'guest-1', role: 'GUEST' },
+      ],
+      displayMode: 'MINIMIZED',
+    });
+  });
+
+  it('does not let malformed or unsupported host data corrupt state', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'p1', role: 'OWNER' }));
+    harness.emit(hostEvent('ME', { id: 'p2', role: 'ADMIN' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', 'not-an-array'));
+    harness.emit(hostEvent('DISPLAY_MODE', 'HIDDEN'));
+
+    expect(session.getSnapshot()).toMatchObject({
+      me: { id: 'p1', role: 'OWNER' },
+      isOwner: true,
+      participants: [],
+      displayMode: null,
+    });
+  });
+
+  it('publishes changes and cleans up listeners on disconnect', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    const listener = vi.fn();
+    session.subscribe(listener);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'p1', role: 'GUEST' }));
+    expect(listener).toHaveBeenCalled();
+
+    session.disconnect();
+    expect(harness.bridge.disconnect).toHaveBeenCalledOnce();
+    expect(session.getSnapshot()).toMatchObject({
+      connected: false,
+      ready: false,
+      me: null,
+      participants: [],
+      displayMode: null,
+      isOwner: false,
+    });
+    const callsAfterDisconnect = listener.mock.calls.length;
+    harness.emit(hostEvent('ME', { id: 'p2', role: 'OWNER' }));
+    expect(listener).toHaveBeenCalledTimes(callsAfterDisconnect);
+  });
+
+  it('makes connect and disconnect idempotent', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    session.connect();
+    expect(harness.bridge.connect).toHaveBeenCalledOnce();
+    session.disconnect();
+    session.disconnect();
+    expect(harness.bridge.disconnect).toHaveBeenCalledOnce();
+  });
+});
