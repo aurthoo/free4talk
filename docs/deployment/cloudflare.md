@@ -6,18 +6,18 @@
 - **Cloudflare Workers** is the target for future server-side APIs, webhooks, matchmaking, durable session coordination, or other runtime services. Do not turn the current static game frontends into Workers just to host their files.
 - Shared source packages remain build-time workspace dependencies; one deployed app never serves another app's files.
 
-The current deploy workflow publishes preview deployments from `develop`. Production deployments should be enabled only after the release branch and production promotion policy are agreed; this repository currently protects the rule that implementation commits target `develop`, not `main`.
+The current deploy workflow uses `develop` as the Pages production branch so the independently deployed apps receive stable project URLs while `main` remains untouched. Each project is created automatically on its first deploy if it does not exist. When a separate release branch or promotion policy is introduced, update the Pages production branch and workflow together.
 
 ## Cloudflare Pages projects
 
-Create these two Pages projects in the intended Cloudflare account before enabling the workflow:
+The workflow ensures these two Pages projects exist in the configured Cloudflare account before deployment:
 
 | App | Pages project | Build output |
 | --- | --- | --- |
 | Catalogue | `free4talk-game-collection` | `apps/game-collection/dist` |
 | Tic-Tac-Toe | `free4talk-tic-tac-toe` | `apps/tic-tac-toe/dist` |
 
-The GitHub Actions workflow deploys prebuilt artifacts with Wrangler; configure the Pages projects for Direct Upload / Wrangler deployment rather than configuring a second competing build pipeline in the Pages dashboard.
+The GitHub Actions workflow creates missing projects with `develop` as their production branch, then deploys prebuilt artifacts with Wrangler. Do not configure a second competing build pipeline in the Pages dashboard.
 
 ## GitHub Actions configuration
 
