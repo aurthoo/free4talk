@@ -12,7 +12,7 @@ h2 { font-size: clamp(1.35rem, 3vw, 1.65rem); }
 .f4t-status-badge { gap: 8px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #8da6c7; }
 .f4t-status-badge--positive .status-dot { background: #7bd5ad; box-shadow: 0 0 0 3px rgb(123 213 173 / 12%); }
-.catalog { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(270px, .65fr); gap: 18px; align-items: start; }
+.catalog { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 680px; margin-inline: auto; gap: 18px; align-items: start; }
 .game-card, .info-card { min-width: 0; }
 .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .card-heading h2 { margin-top: 6px; }
