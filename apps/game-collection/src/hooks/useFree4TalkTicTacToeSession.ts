@@ -68,7 +68,7 @@ export function useFree4TalkTicTacToeSession(
     let unsubscribeSession: (() => void) | null = null;
     let unsubscribeSynchronization: (() => void) | null = null;
     let unsubscribeBootstrap: (() => void) | null = null;
-    let bootstrapTimer: ReturnType<typeof setInterval> | null = null;
+    let bootstrapTimer: ReturnType<typeof window.setInterval> | null = null;
 
     const createSession = (sessionId: string) => {
       if (!active || createdSession) return;
@@ -143,20 +143,20 @@ export function useFree4TalkTicTacToeSession(
           guest.id,
         );
         if (!response) return;
-        if (bootstrapTimer !== null) clearInterval(bootstrapTimer);
+        if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
         bootstrapTimer = null;
         createSession(response.sessionId);
       });
       sendRequest();
       let attempts = 1;
-      bootstrapTimer = setInterval(() => {
+      bootstrapTimer = window.setInterval(() => {
         if (!active || createdSession) {
-          if (bootstrapTimer !== null) clearInterval(bootstrapTimer);
+          if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
           bootstrapTimer = null;
           return;
         }
         if (attempts >= 10) {
-          if (bootstrapTimer !== null) clearInterval(bootstrapTimer);
+          if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
           bootstrapTimer = null;
           setIsBootstrapping(false);
           return;
@@ -168,7 +168,7 @@ export function useFree4TalkTicTacToeSession(
 
     return () => {
       active = false;
-      if (bootstrapTimer !== null) clearInterval(bootstrapTimer);
+      if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
       setIsBootstrapping(false);
       unsubscribeBootstrap?.();
       unsubscribeSession?.();
