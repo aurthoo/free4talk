@@ -9,6 +9,8 @@ import {
   TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
   type MultiplayerSession,
   type SessionSnapshot,
+  createMultiplayerDiagnosticReporter,
+  type MultiplayerDiagnostic,
 } from '@free4talk/multiplayer';
 import {
   createTicTacToeMultiplayerState,
@@ -43,6 +45,10 @@ export function useFree4TalkTicTacToeSession(
   const [view, setView] = useState<SessionView | null>(null);
   const [isSynchronizing, setIsSynchronizing] = useState(false);
   const [isBootstrapping, setIsBootstrapping] = useState(false);
+  const diagnosticReporter = useMemo(() => createMultiplayerDiagnosticReporter(), []);
+  const [diagnostics, setDiagnostics] = useState<readonly MultiplayerDiagnostic[]>([]);
+
+  useEffect(() => diagnosticReporter.subscribe(setDiagnostics), [diagnosticReporter]);
   const participantKey = useMemo(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
     [host.participants],
@@ -58,7 +64,11 @@ export function useFree4TalkTicTacToeSession(
     setIsSynchronizing(false);
     setIsBootstrapping(false);
     const assignment = getFree4TalkGameAssignment(host);
-    if (!assignment) return;
+    if (!assignment) {
+      if (host.connected && host.ready) diagnosticReporter.report({ code: 'room.assignment_invalid', level: 'warning', details: { participantCount: host.participants.length } });
+      if (host.connected && host.ready && host.participants.length === 1) diagnosticReporter.report({ code: 'room.owner_left', level: 'warning' });
+      return;
+    }
 
     const { owner, guest, local } = assignment;
 
@@ -77,6 +87,7 @@ export function useFree4TalkTicTacToeSession(
         bridge,
         localPlayerId: local.id,
         getRecipients: () => participants.filter((id) => id !== local.id),
+        onDiagnostic: diagnosticReporter.report,
       });
       const session = createAuthoritativeSession({
         initialSnapshot: {
@@ -91,6 +102,7 @@ export function useFree4TalkTicTacToeSession(
         isState: isTicTacToeMultiplayerState,
         validateAction: validateTicTacToeMove,
         reduce: reduceTicTacToeMultiplayerState,
+        onDiagnostic: diagnosticReporter.report,
       });
       createdSession = session;
       setIsBootstrapping(false);
@@ -160,9 +172,11 @@ export function useFree4TalkTicTacToeSession(
           if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
           bootstrapTimer = null;
           setIsBootstrapping(false);
+          diagnosticReporter.report({ code: 'room.bootstrap_timeout', level: 'error', details: { attempts } });
           return;
         }
         attempts += 1;
+        diagnosticReporter.report({ code: 'room.bootstrap_retry', level: 'warning', details: { attempt: attempts } });
         sendRequest();
       }, 1_500);
     }
@@ -176,7 +190,7 @@ export function useFree4TalkTicTacToeSession(
       unsubscribeSynchronization?.();
       createdSession?.dispose();
     };
-  }, [bridge, assignment, assignmentKey]);
+  }, [bridge, assignment, assignmentKey, diagnosticReporter, host.connected, host.ready, host.participants.length]);
 
   // Hide an old session synchronously during render, before the replacement
   // effect runs. This prevents one stale frame from exposing the old player's
@@ -193,5 +207,7 @@ export function useFree4TalkTicTacToeSession(
     isReady: activeView !== null && activeView.session.isSynchronized(),
     isSynchronizing: activeView !== null && isSynchronizing,
     isBootstrapping: assignment !== null && isBootstrapping,
+    diagnostics,
+    clearDiagnostics: diagnosticReporter.clear,
   };
 }
