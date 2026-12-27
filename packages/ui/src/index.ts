@@ -30,3 +30,5 @@ export { Dialog, type DialogProps } from './components/Dialog';
 export { cn, type ClassValue, type ClassArray, type ClassDictionary } from './lib/cn';
 
 export { Tooltip, type TooltipProps } from './components/Tooltip';
+
+export { DropdownMenu, type DropdownMenuProps, type DropdownMenuItem } from './components/DropdownMenu';
