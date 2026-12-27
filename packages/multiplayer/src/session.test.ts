@@ -60,6 +60,54 @@ describe('authoritative multiplayer session', () => {
     }));
   });
 
+  it('contains OWNER snapshot broadcast failures after committing an accepted action', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    h.sendReliable.mockReturnValueOnce(false);
+    expect(() => session.dispatch({ amount: 2 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 1), state: { count: 2 } });
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_broadcast' },
+    });
+
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => session.dispatch({ amount: 3 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 5 } });
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    session.dispose();
+  });
+
+  it('contains failed and thrown guest action sends without optimistic state changes', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    h.sendReliable.mockReturnValueOnce(false);
+    expect(() => session.dispatch({ amount: 2 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.send_failed', level: 'warning', details: { reason: 'action_dispatch' },
+    });
+
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => session.dispatch({ amount: 3 })).not.toThrow();
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    session.dispose();
+  });
+
   it('contains failed OWNER snapshot responses without changing authority', () => {
     const h = createTransport();
     const onDiagnostic = vi.fn();
