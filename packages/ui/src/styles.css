@@ -18,6 +18,22 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Tailwind CSS v4 theme bridge. Kept alongside CSS variables so the stylesheet
+   remains fully usable before the utility compiler is enabled. */
+@theme inline {
+  --color-background: var(--f4t-color-bg);
+  --color-surface: var(--f4t-color-surface);
+  --color-surface-raised: var(--f4t-color-surface-raised);
+  --color-border: var(--f4t-color-border);
+  --color-foreground: var(--f4t-color-text);
+  --color-muted: var(--f4t-color-muted);
+  --color-accent: var(--f4t-color-accent);
+  --color-accent-foreground: var(--f4t-color-accent-ink);
+  --color-danger: var(--f4t-color-danger);
+  --radius-card: var(--f4t-radius-card);
+  --radius-control: var(--f4t-radius-control);
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 html { min-width: 320px; min-height: 100%; }
 body {
