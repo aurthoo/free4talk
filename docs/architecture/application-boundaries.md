@@ -60,7 +60,7 @@ Shared UI, host bridge, multiplayer primitives, device capabilities and SDK cont
 - [ ] Move the Free4Talk collection to a metadata-and-links-only catalog; its legacy playable Tic-Tac-Toe implementation remains temporarily during the migration safety window.
 - [ ] Add app-scoped deployment workflows after the deployment provider and required environment variables are selected.
 
-The standalone game currently builds to `apps/tic-tac-toe/dist`. Root convenience commands are `bun run dev:tic-tac-toe` and `bun run build:tic-tac-toe`; the canonical Nx targets remain `nx run tic-tac-toe:dev` and `nx run tic-tac-toe:build`.
+The Bun workspace lockfile has been regenerated with Bun 1.5.0 to include the new app workspace; CI continues to use frozen-lockfile installation.\n\nThe standalone game currently builds to `apps/tic-tac-toe/dist`. Root convenience commands are `bun run dev:tic-tac-toe` and `bun run build:tic-tac-toe`; the canonical Nx targets remain `nx run tic-tac-toe:dev` and `nx run tic-tac-toe:build`.
 
 ## Migration policy
 
