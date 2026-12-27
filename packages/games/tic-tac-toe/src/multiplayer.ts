@@ -58,6 +58,43 @@ export function isTicTacToeMultiplayerAction(value: unknown): value is TicTacToe
   );
 }
 
+const WIN_LINES = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6],
+] as const;
+
+function hasWinningLine(board: readonly unknown[], mark: 'X' | 'O'): boolean {
+  return WIN_LINES.some(([a, b, c]) =>
+    board[a] === mark && board[b] === mark && board[c] === mark,
+  );
+}
+
+function isValidGameState(game: Record<string, unknown>): boolean {
+  if (!Array.isArray(game.board) || game.board.length !== 9 ||
+    !game.board.every((cell) => cell === null || cell === 'X' || cell === 'O') ||
+    (game.nextPlayer !== 'X' && game.nextPlayer !== 'O') ||
+    !['playing', 'won', 'draw'].includes(String(game.status)) ||
+    !(game.winner === null || game.winner === 'X' || game.winner === 'O')) return false;
+
+  const xCount = game.board.filter((cell) => cell === 'X').length;
+  const oCount = game.board.filter((cell) => cell === 'O').length;
+  if (xCount < oCount || xCount > oCount + 1) return false;
+  if (game.nextPlayer !== (xCount === oCount ? 'X' : 'O')) return false;
+
+  const xWins = hasWinningLine(game.board, 'X');
+  const oWins = hasWinningLine(game.board, 'O');
+  if (xWins && oWins) return false;
+  if (game.winner !== (xWins ? 'X' : oWins ? 'O' : null)) return false;
+  if (xWins && xCount !== oCount + 1) return false;
+  if (oWins && xCount !== oCount) return false;
+
+  const full = game.board.every((cell) => cell !== null);
+  if (game.status === 'playing') return !xWins && !oWins && !full;
+  if (game.status === 'won') return xWins || oWins;
+  return full && !xWins && !oWins;
+}
+
 export function isTicTacToeMultiplayerState(
   value: unknown,
 ): value is TicTacToeMultiplayerState {
@@ -71,15 +108,11 @@ export function isTicTacToeMultiplayerState(
     typeof players.O !== 'string' || !players.O.trim() ||
     players.X === players.O ||
     !Number.isSafeInteger(value.round) || (value.round as number) < 1 ||
-    !Array.isArray(game.board) || game.board.length !== 9 ||
-    !game.board.every((cell) => cell === null || cell === 'X' || cell === 'O') ||
-    (game.nextPlayer !== 'X' && game.nextPlayer !== 'O') ||
-    !['playing', 'won', 'draw'].includes(String(game.status)) ||
-    !(game.winner === null || game.winner === 'X' || game.winner === 'O') ||
+    !isValidGameState(game) ||
     (rematch.status !== 'none' && rematch.status !== 'pending') ||
     !(rematch.requestedBy === null || rematch.requestedBy === players.X || rematch.requestedBy === players.O) ||
     (rematch.status === 'none' && rematch.requestedBy !== null) ||
-    (rematch.status === 'pending' && rematch.requestedBy === null)
+    (rematch.status === 'pending' && (rematch.requestedBy === null || game.status === 'playing'))
   ) return false;
   return true;
 }
