@@ -29,6 +29,7 @@ type Bridge = {
 interface SessionView {
   readonly snapshot: SessionSnapshot<TicTacToeMultiplayerState>;
   readonly session: MultiplayerSession<TicTacToeMultiplayerState, TicTacToeMultiplayerAction>;
+  readonly assignmentKey: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,6 +47,8 @@ export function useFree4TalkTicTacToeSession(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
     [host.participants],
   );
+  const assignment = getFree4TalkGameAssignment(host);
+  const assignmentKey = `${host.connected}:${host.ready}:${host.me?.id ?? ''}:${host.me?.role ?? ''}:${participantKey}`;
 
   useEffect(() => {
     setView(null);
@@ -88,7 +91,7 @@ export function useFree4TalkTicTacToeSession(
       });
       createdSession = session;
       setIsBootstrapping(false);
-      setView({ snapshot: session.getSnapshot(), session });
+      setView({ snapshot: session.getSnapshot(), session, assignmentKey });
       setIsSynchronizing(session.isSynchronizing());
       unsubscribeSynchronization = session.subscribeSynchronization(setIsSynchronizing);
       unsubscribeSession = session.subscribe((snapshot) => {
@@ -170,18 +173,22 @@ export function useFree4TalkTicTacToeSession(
       unsubscribeSynchronization?.();
       createdSession?.dispose();
     };
-  }, [bridge, host.connected, host.ready, host.me?.id, host.me?.role, participantKey]);
+  }, [bridge, assignmentKey]);
 
+  // Hide an old session synchronously during render, before the replacement
+  // effect runs. This prevents one stale frame from exposing the old player's
+  // board or allowing actions after a roster/role transition.
+  const activeView = assignment && view?.assignmentKey === assignmentKey ? view : null;
   const dispatch = useCallback((action: TicTacToeMultiplayerAction) => {
-    view?.session.dispatch(action);
-  }, [view?.session]);
+    activeView?.session.dispatch(action);
+  }, [activeView?.session]);
 
   return {
-    snapshot: view?.snapshot ?? null,
+    snapshot: activeView?.snapshot ?? null,
     dispatch,
-    retrySynchronization: () => view?.session.requestSnapshot() ?? false,
-    isReady: view !== null && view.session.isSynchronized(),
-    isSynchronizing,
-    isBootstrapping,
+    retrySynchronization: () => activeView?.session.requestSnapshot() ?? false,
+    isReady: activeView !== null && activeView.session.isSynchronized(),
+    isSynchronizing: activeView !== null && isSynchronizing,
+    isBootstrapping: assignment !== null && isBootstrapping,
   };
 }
