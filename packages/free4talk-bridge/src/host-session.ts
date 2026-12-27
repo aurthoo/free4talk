@@ -77,7 +77,14 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
       case 'ME': {
         const me = parseParticipant(event.data);
         if (!me) return;
-        publish({ me, isOwner: me.role === 'OWNER' });
+        // A changed host identity starts a new participant context. Do not let the
+        // previous room's roster briefly authorize a game for the new identity.
+        const identityChanged = snapshot.me?.id !== me.id || snapshot.me?.role !== me.role;
+        publish({
+          me,
+          ...(identityChanged ? { participants: [] } : {}),
+          isOwner: me.role === 'OWNER',
+        });
         return;
       }
       case 'PARTICIPANT_LIST': {
