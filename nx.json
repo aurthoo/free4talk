@@ -1,9 +1,17 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "namedInputs": {
+    "sharedGlobals": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/bun.lock",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/eslint.config.js",
+      "{workspaceRoot}/.prettierrc.json"
+    ],
     "default": [
       "{projectRoot}/**/*",
-      "sharedGlobals"
+      "{sharedGlobals}"
     ],
     "production": [
       "default",
