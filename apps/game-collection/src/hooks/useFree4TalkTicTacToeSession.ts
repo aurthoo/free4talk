@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Free4TalkHostEvent, Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
+import { getFree4TalkGameAssignment, type Free4TalkHostEvent, type Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
 import {
   createAuthoritativeSession,
   createFree4TalkTransport,
@@ -51,15 +51,10 @@ export function useFree4TalkTicTacToeSession(
     setView(null);
     setIsSynchronizing(false);
     setIsBootstrapping(false);
-    if (!host.connected || !host.ready || !host.me) return;
+    const assignment = getFree4TalkGameAssignment(host);
+    if (!assignment) return;
 
-    const owner = host.participants.find((participant) => participant.role === 'OWNER');
-    const guest = host.participants.find((participant) => participant.role === 'GUEST');
-    const local = host.me;
-    const meIsAssignedParticipant = host.participants.some(
-      (participant) => participant.id === local.id && participant.role === local.role,
-    );
-    if (!owner || !guest || owner.id === guest.id || host.participants.length !== 2 || !meIsAssignedParticipant) return;
+    const { owner, guest, local } = assignment;
 
     const participants = [owner.id, guest.id] as const;
     const isOwner = local.id === owner.id;
