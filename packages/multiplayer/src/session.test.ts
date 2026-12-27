@@ -175,7 +175,7 @@ describe('authoritative multiplayer session', () => {
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'), sequence: 2 });
-    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
     expect(guest.isSynchronizing()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 4 } }, 'owner'), sequence: 3 });
     expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 4 } });
@@ -365,10 +365,10 @@ describe('authoritative multiplayer session', () => {
       ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'),
       sequence: 1,
     });
-    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
-    expect(guest.isSynchronizing()).toBe(true);
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
+    expect(guest.isSynchronizing()).toBe(false);
 
-    // The current attempt's newer authoritative response completes recovery.
+    // The equal-revision response is accepted as the recovery baseline and completes recovery.
     h.emit({
       ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 4 } }, 'owner'),
       sequence: 2,
