@@ -213,6 +213,33 @@ describe('authoritative Chess room sessions', () => {
     expect(guest.result?.snapshot?.state.phase).toBe('playing');
   });
 
+  it('does not send snapshots to unassigned room participants', async () => {
+    const { owner } = await mountPair();
+    const session = owner.result?.snapshot;
+    if (!session) throw new Error('Expected the OWNER to create a room session.');
+    const sendsBefore = owner.bridge.sent.length;
+
+    await act(async () => {
+      owner.bridge.emit({
+        cmd: 'MESSAGE',
+        from: 'spectator-1',
+        data: {
+          protocolVersion: 1,
+          sessionId: session.sessionId,
+          messageId: 'spectator-1:1',
+          sequence: 1,
+          senderId: 'forged-id',
+          type: 'SESSION_SNAPSHOT_REQUEST',
+          payload: { knownRevision: session.revision },
+          sentAt: 0,
+        },
+        raw: { cmd: 'MESSAGE' },
+      });
+    });
+
+    expect(owner.bridge.sent.slice(sendsBefore)).toEqual([]);
+  });
+
   it('rejects a GUEST move out of turn without an optimistic board update', async () => {
     const { owner, guest } = await mountPair();
     await startMatch(owner, guest);

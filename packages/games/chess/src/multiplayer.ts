@@ -102,7 +102,10 @@ function initialGame(game: ChessState): boolean {
     game.lastMove === null;
 }
 
-function isMatchPlayer(state: ChessMultiplayerState, senderId: PlayerId): boolean {
+export function isChessMultiplayerParticipant(
+  state: ChessMultiplayerState,
+  senderId: PlayerId,
+): boolean {
   return senderId === state.ownerId || senderId === state.guestId;
 }
 
@@ -296,7 +299,7 @@ export function validateChessMultiplayerAction(
 ): boolean {
   if (!isChessMultiplayerState(state) ||
     !isChessMultiplayerAction(action) ||
-    !isMatchPlayer(state, senderId) ||
+    !isChessMultiplayerParticipant(state, senderId) ||
     !Number.isFinite(nowMs)) return false;
 
   switch (action.type) {

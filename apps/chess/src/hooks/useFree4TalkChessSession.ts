@@ -18,6 +18,7 @@ import {
 import {
   createChessMultiplayerState,
   isChessMultiplayerAction,
+  isChessMultiplayerParticipant,
   isChessMultiplayerState,
   reduceChessMultiplayerState,
   validateChessMultiplayerAction,
@@ -148,6 +149,7 @@ export function useFree4TalkChessSession(bridge: ChessBridge, host: Free4TalkHos
         transport,
         isAction: isChessMultiplayerAction,
         isState: isChessMultiplayerState,
+        isAuthorizedParticipant: isChessMultiplayerParticipant,
         validateAction: validateChessMultiplayerAction,
         reduce: reduceChessMultiplayerState,
         onDiagnostic: diagnosticReporter.report,

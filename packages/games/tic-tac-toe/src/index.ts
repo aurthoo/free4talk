@@ -13,6 +13,13 @@ const WIN_LINES = [
   [0, 4, 8], [2, 4, 6],
 ] as const;
 
+/** Shared winning-line rule used by local move evaluation and replicated-state validation. */
+export function hasWinningLine(board: readonly unknown[], mark: Mark): boolean {
+  return WIN_LINES.some(([a, b, c]) =>
+    board[a] === mark && board[b] === mark && board[c] === mark,
+  );
+}
+
 export function createInitialState(): TicTacToeState {
   return { board: Array<Cell>(9).fill(null), nextPlayer: 'X', status: 'playing', winner: null };
 }
@@ -23,9 +30,7 @@ export function playMove(state: TicTacToeState, index: number): TicTacToeState {
 
   const board = [...state.board];
   board[index] = state.nextPlayer;
-  const winner = WIN_LINES.some(([a, b, c]) =>
-    board[a] !== null && board[a] === board[b] && board[b] === board[c],
-  ) ? state.nextPlayer : null;
+  const winner = hasWinningLine(board, state.nextPlayer) ? state.nextPlayer : null;
   const draw = winner === null && board.every((cell) => cell !== null);
 
   return {

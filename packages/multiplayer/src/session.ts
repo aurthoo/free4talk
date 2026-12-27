@@ -14,6 +14,8 @@ export interface AuthoritativeSessionOptions<TState, TAction> {
   readonly isState: (value: unknown) => value is TState;
   readonly validateAction: (state: TState, action: TAction, senderId: PlayerId, nowMs: number) => boolean;
   readonly reduce: (state: TState, action: TAction, senderId: PlayerId, nowMs: number) => TState;
+  /** True when the sender currently holds an assigned seat in the game state. */
+  readonly isAuthorizedParticipant: (state: TState, senderId: PlayerId) => boolean;
   readonly now?: () => number;
   /** Delay between snapshot recovery attempts. Defaults to 3 seconds. */
   readonly snapshotRequestTimeoutMs?: number;
@@ -186,6 +188,14 @@ export function createAuthoritativeSession<TState, TAction>(
       if (snapshot.ownerId !== options.localPlayerId || !isRecord(message.payload) ||
         !Number.isSafeInteger(message.payload.knownRevision) ||
         (message.payload.knownRevision as number) < 0 || message.senderId === options.localPlayerId) return;
+      if (!options.isAuthorizedParticipant(snapshot.state, message.senderId)) {
+        options.onDiagnostic?.({
+          code: 'session.message_rejected',
+          level: 'warning',
+          details: { reason: 'unauthorized_sender', messageType: message.type },
+        });
+        return;
+      }
       // A reconnecting participant may restart its local sequence counter.
       lastSequenceBySender.set(message.senderId, message.sequence);
       try {

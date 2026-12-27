@@ -18,6 +18,7 @@ import {
   createTicTacToeMultiplayerState,
   isTicTacToeMultiplayerAction,
   isTicTacToeMultiplayerState,
+  isTicTacToeParticipant,
   reduceTicTacToeMultiplayerState,
   validateTicTacToeMove,
   type TicTacToeMultiplayerAction,
@@ -131,6 +132,7 @@ export function useFree4TalkTicTacToeSession(
         isState: isTicTacToeMultiplayerState,
         validateAction: validateTicTacToeMove,
         reduce: reduceTicTacToeMultiplayerState,
+        isAuthorizedParticipant: isTicTacToeParticipant,
         onDiagnostic: diagnosticReporter.report,
       });
       createdSession = session;
