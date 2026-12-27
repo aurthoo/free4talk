@@ -34,6 +34,7 @@ export interface MultiplayerSession<TState, TAction> {
   requestSnapshot(): boolean;
   isSynchronized(): boolean;
   isSynchronizing(): boolean;
+  subscribeSynchronization(listener: (synchronizing: boolean) => void): () => void;
   subscribe(listener: (snapshot: SessionSnapshot<TState>) => void): () => void;
 }
 
