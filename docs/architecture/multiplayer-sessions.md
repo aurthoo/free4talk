@@ -65,3 +65,9 @@ The integration suite also runs two independent session generations concurrently
 ## Reconnect race protection
 
 Host-session subscriptions are fenced by a monotonically increasing local lifecycle generation. Disconnect invalidates the active generation before unsubscribing, so a callback already queued by the previous bridge connection cannot overwrite the new participant identity. Multiplayer sessions similarly mark themselves disposed before transport cleanup; already-queued transport callbacks, new dispatches, and snapshot requests are ignored after disposal. These guards protect local lifecycle boundaries. They do not substitute for a host-provided room ID or event generation token, which would be required to correlate host events across otherwise indistinguishable room transitions.
+
+## Participant replacement and role transitions
+
+The bridge clears its cached participant roster whenever the host-authenticated local participant ID or role changes. Game-session creation additionally uses `getFree4TalkGameAssignment`, which requires a connected and READY host, exactly two roster entries, one distinct OWNER and one GUEST, and an exact match between the local ME identity/role and its roster entry. A roster replacement invalidates the React session effect through its participant key; a role change invalidates the previous assignment even when the participant ID stays the same. The effect cleanup unsubscribes bootstrap/session listeners and disposes the old multiplayer session. The next session is created only after the replacement roster is consistent.
+
+This is client-side lifecycle validation against the host-authenticated participant list. The host remains the source of identity/role truth; embedded game messages cannot change the assignment. Automated bridge tests cover participant replacement, same-ID role changes, stale local roles, incomplete rosters, and extra participants.
