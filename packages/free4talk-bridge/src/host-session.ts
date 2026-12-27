@@ -44,6 +44,40 @@ function sameParticipants(
       participant.id === right[index]?.id && participant.role === right[index]?.role);
 }
 
+export type Free4TalkRoomStatus =
+  | 'standalone'
+  | 'connecting'
+  | 'rejoining'
+  | 'waiting-for-opponent'
+  | 'owner-left'
+  | 'ready';
+
+/** Derives a user-facing room state from the latest host-authenticated roster. */
+export function getFree4TalkRoomStatus(
+  snapshot: Free4TalkHostSessionSnapshot,
+): Free4TalkRoomStatus {
+  if (!snapshot.connected) return 'standalone';
+  if (!snapshot.ready) return 'connecting';
+  if (!snapshot.me) return 'rejoining';
+
+  const localParticipant = snapshot.participants.find(
+    (participant) =>
+      participant.id === snapshot.me?.id && participant.role === snapshot.me?.role,
+  );
+  if (!localParticipant) return 'rejoining';
+
+  const owner = snapshot.participants.find((participant) => participant.role === 'OWNER');
+  if (snapshot.me.role === 'GUEST' && (!owner || owner.id !== snapshot.me.id && owner.id !== snapshot.participants.find((p) => p.role === 'OWNER')?.id)) {
+    return 'owner-left';
+  }
+
+  if (snapshot.me.role === 'GUEST' && !owner) return 'owner-left';
+  if (snapshot.me.role === 'OWNER' && !snapshot.participants.some((p) => p.role === 'GUEST')) {
+    return 'waiting-for-opponent';
+  }
+  return 'ready';
+}
+
 /** Owns the verified Free4Talk host lifecycle and exposes immutable room state. */
 export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
   let snapshot: Free4TalkHostSessionSnapshot = {
