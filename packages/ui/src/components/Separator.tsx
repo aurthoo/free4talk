@@ -1,7 +1,7 @@
-import type { HTMLAttributes } from 'react';
+import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '../lib/cn';
 
-export interface SeparatorProps extends HTMLAttributes<HTMLDivElement> {
+export interface SeparatorProps extends ComponentPropsWithoutRef<'div'> {
   orientation?: 'horizontal' | 'vertical';
   decorative?: boolean;
 }
