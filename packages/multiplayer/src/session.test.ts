@@ -146,7 +146,7 @@ describe('authoritative multiplayer session', () => {
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'));
-    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'), sequence: 2 });
@@ -355,6 +355,76 @@ describe('authoritative multiplayer session', () => {
     expect(h.sendReliable).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
     guest.dispose();
+  });
+
+  it('handles a failed retry send without leaving recovery pending', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 2), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500, snapshotRequestMaxAttempts: 2, onDiagnostic,
+    });
+    expect(guest.requestSnapshot()).toBe(true);
+    h.sendReliable.mockReturnValueOnce(false);
+    vi.advanceTimersByTime(500);
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' },
+    });
+    guest.dispose();
+  });
+
+  it('contains thrown transport errors during initial and retry snapshot sends', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500, snapshotRequestMaxAttempts: 2,
+    });
+    expect(guest.requestSnapshot()).toBe(false);
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(guest.requestSnapshot()).toBe(true);
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => vi.advanceTimersByTime(500)).not.toThrow();
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    guest.dispose();
+  });
+
+  it('cancels active recovery and prevents callbacks or sends after disposal', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500, onDiagnostic,
+    });
+    const syncListener = vi.fn();
+    const stateListener = vi.fn();
+    guest.subscribeSynchronization(syncListener);
+    guest.subscribe(stateListener);
+    guest.requestSnapshot();
+    const sendsBeforeDispose = h.sendReliable.mock.calls.length;
+    guest.dispose();
+    const diagnosticsAtDispose = onDiagnostic.mock.calls.length;
+    const syncCallsAtDispose = syncListener.mock.calls.length;
+    const stateCallsAtDispose = stateListener.mock.calls.length;
+    vi.advanceTimersByTime(5_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(sendsBeforeDispose);
+    expect(onDiagnostic).toHaveBeenCalledTimes(diagnosticsAtDispose);
+    expect(syncListener).toHaveBeenCalledTimes(syncCallsAtDispose);
+    expect(stateListener).toHaveBeenCalledTimes(stateCallsAtDispose);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('cleans up transport and state listeners on dispose', () => {
