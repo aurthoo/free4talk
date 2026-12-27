@@ -27,6 +27,7 @@ export function Button({
     <button
       {...props}
       type={type}
+      data-slot="button"
       className={cn('f4t-button', `f4t-button--${variant}`, `f4t-button--${size}`, className)}
     />
   );
