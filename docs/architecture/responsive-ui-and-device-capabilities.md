@@ -36,3 +36,38 @@ Use progressive enhancement and feature detection rather than user-agent sniffin
 4. Provide visible focus states, accessible names, and live status announcements.
 5. Support reduced motion and no-hover input.
 6. Test 320px, 375px, 768px, 1024px, and wide desktop viewports in portrait and landscape.
+
+
+## Room-first game UX (Free4Talk embedded view)
+
+The host room already provides call controls, participant tiles, and room navigation. A game must not recreate those controls or spend scarce mobile height on decorative branding. The embedded game is a focused activity surface.
+
+### Active match hierarchy
+
+For a two-player board game, use this order:
+
+1. Compact opponent/player identity and status strip.
+2. The primary game surface, sized to the available width while preserving its aspect ratio.
+3. Compact active-player/turn indicator with timer or score only when relevant.
+4. One clear secondary action such as **New Game**.
+
+Keep player identity visible without duplicating large avatars or host participant cards. Make the current turn obvious with more than color alone (label, indicator, or icon). Controls should remain reachable without covering the board.
+
+### New-game flow
+
+- Open a compact dialog or bottom sheet rather than navigating away from the room.
+- Put the most common choice first (for example, time control).
+- Group optional bot difficulty and room-player selection below it.
+- Use concise labels and large touch targets; avoid paragraphs and redundant descriptions.
+- Show one primary action per selectable opponent.
+- Close the sheet after starting the game and return focus to the game surface.
+
+### Responsive behavior
+
+- On narrow portrait screens, hide catalogue descriptions, decorative branding, and secondary capability panels; preserve the board and essential controls.
+- On short landscape screens, prioritize the board and active match status. Do not force portrait orientation.
+- Use the full available embedded width while respecting safe-area insets.
+- Avoid page-level horizontal scrolling at 320px and above.
+- Keep the host's own controls outside the game UI. Do not place fixed bottom navigation over the game board.
+
+The collection shell applies a compact room-first treatment at phone widths. Individual games should follow the same hierarchy while retaining their own game-specific controls.
