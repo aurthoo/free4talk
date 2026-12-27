@@ -1,25 +1,25 @@
-# Free4Talk Games
+# Free4Talk
 
-A TypeScript monorepo for a collection of mobile-friendly single-player and multiplayer games designed for the Free4Talk App Store.
+A TypeScript monorepo for independently deployable games and apps designed for the Free4Talk App Store.
 
-> **Scaffold status:** initial architecture and a working Tic-Tac-Toe rules package. The Free4Talk bridge is deliberately conservative: verify the exact message envelope against the current official `Integration-Protocol.md` before enabling multiplayer transport.
+> **Architecture:** every game/app is a first-class application under `apps/<app-id>`. Each has its own entry point, build target, output directory and deployment lifecycle. Shared capabilities live in `packages/*`.
 
 ## Stack
 
 - **Bun** workspaces for package management and scripts
 - **Nx** for project graph, task orchestration and caching
 - **TypeScript** with strict compiler settings
-- **React + Vite** for the collection shell
+- **React + Vite** for app frontends
 - **Vitest** for unit tests
 - **Playwright** for browser-level tests
 - **Zod** for runtime validation at trust boundaries
 
-Phaser is intentionally an optional per-game dependency. Not every game needs a canvas engine; simple board, word and party games should stay lightweight.
+Phaser is an optional per-app dependency. Keep simple board, word and party games lightweight.
 
 ## Requirements
 
-- Bun 1.2+
-- Node.js 22+ (for tools that expect Node)
+- Bun 1.5.0
+- Node.js 22+
 - Git
 
 ## Getting started
@@ -29,32 +29,36 @@ bun install
 bun run dev
 ```
 
-Open the Vite URL printed by the dev server.
-
-## Common commands
+## Workspace commands
 
 ```bash
-bun run dev                 # Run the collection shell
-bun run build               # Build all projects known to Nx
-bun run test                 # Run unit tests
-bun run lint                 # Lint all projects
-bun run typecheck            # Type-check all projects
-bun run e2e                  # Run Playwright tests
-bun run graph                # Open the Nx project graph
+bun run dev                         # Default local app (currently game-collection)
+bun run build                       # Build all Nx projects with build targets
+bun run test                        # Test all Nx projects
+bun run lint                        # Lint all Nx projects
+bun run typecheck                   # Type-check all Nx projects
+bunx nx run tic-tac-toe:dev         # Run one app
+bunx nx run tic-tac-toe:build       # Build one app and its build dependencies
+bunx nx run tic-tac-toe:test        # Test one app
+bunx nx run tic-tac-toe:typecheck   # Type-check one app
+bunx nx graph                       # Inspect project dependencies
 ```
 
 ## Workspace layout
 
 ```text
 apps/
-  game-collection/           # One Free4Talk App Store entry / game launcher
+  game-collection/                  # Optional discovery/catalog app; not a game runtime dependency
+  tic-tac-toe/                      # Independently buildable/deployable game
+  chess/                            # Independently buildable/deployable game
 packages/
-  game-sdk/                  # Renderer-neutral game contracts
-  free4talk-bridge/          # Host iframe lifecycle and protocol boundary
-  multiplayer/               # Transport-independent session primitives
-  game-registry/             # Typed catalogue metadata
+  ui/                               # Shared Tailwind + shadcn/ui-compatible design system
+  game-sdk/                         # Renderer-neutral game contracts
+  free4talk-bridge/                 # Host iframe lifecycle and protocol boundary
+  multiplayer/                      # Transport-independent session primitives
+  game-registry/                    # Typed catalogue metadata
   games/
-    tic-tac-toe/              # First example game: pure rules + tests
+    tic-tac-toe/                     # Reusable rules/domain logic; not the deployable app
 docs/
   architecture/
   integration/
@@ -62,45 +66,52 @@ docs/
   licensing/
 ```
 
+Only apps that actually exist in the repository should be treated as implemented; the tree above illustrates the intended layout.
+
+## Application boundaries
+
+1. Every deployable game or app lives in its own `apps/<app-id>` directory.
+2. Every app owns its `package.json`, Nx `project.json`, Vite/build config, TypeScript config, entry point, static assets and app-specific tests.
+3. Every app builds to its own `apps/<app-id>/dist` output. Deploy that directory independently.
+4. Apps may depend on shared workspace packages, but must not import another app's source code.
+5. Game rules and reusable game-domain logic belong in `packages/games/<game-id>`; the playable UI and Free4Talk entry point belong in `apps/<game-id>`.
+6. The collection/catalog app is optional and must not be required to build, run or deploy an individual game.
+7. Nx build dependencies may build shared packages, but deploying one app must not publish other apps.
+8. App-specific environment variables, host configuration, metadata and deployment workflows remain scoped to that app.
+
+See [Application boundaries and independent deployment](docs/architecture/application-boundaries.md) and the [game development guide](docs/game-development/adding-a-game.md).
+
 ## Architecture principles
 
-1. **One host integration, many games.** Games depend on `@free4talk/game-sdk`, not directly on `window.parent`.
+1. **One host integration, many independent apps.** Apps depend on `@free4talk/game-sdk`, not directly on `window.parent`.
 2. **Keep game rules pure.** State transitions should be deterministic and independently testable.
 3. **Transport is an adapter.** Games consume a typed game-session interface; the host bridge owns Free4Talk `postMessage` details.
-4. **Single-player is a first-class mode.** Multiplayer is an optional capability, not a required dependency.
-5. **Mobile-first.** Touch targets, viewport sizing, reduced motion and audio lifecycle are part of the game contract.
-6. **No backend by default.** Use the Free4Talk host message channel for supported room communication. Add a backend only when a game genuinely requires one and policy permits it.
+4. **Single-player is first-class.** Multiplayer is an optional capability.
+5. **Mobile-first.** Touch targets, viewport sizing, reduced motion and audio lifecycle are part of the app contract.
+6. **No backend by default.** Use the Free4Talk host message channel for supported room communication.
 7. **Licence every imported asset.** Track source, author, code licence and asset licence separately.
 
 ## Free4Talk integration
 
-The official App Store protocol runs apps in an iframe and uses `window.postMessage`. The bridge must:
-
-- accept messages only from `window.parent` and the exact origin `https://www.free4talk.com`;
-- register its listener before sending `{ cmd: "READY" }`;
-- handle `ME`, `PARTICIPANT_LIST`, `DISPLAY_MODE` and `MESSAGE`;
-- use TCP for reliable state changes and UDP only for disposable, high-frequency updates;
-- mute game audio while minimized;
-- handle OWNER departure without assuming automatic role transfer.
-
-See [Free4Talk integration notes](docs/integration/free4talk-protocol.md). The bridge currently exposes a safe host-event boundary; wire message sending only after confirming the current protocol envelope from the official documentation.
+The official App Store protocol runs apps in an iframe and uses `window.postMessage`. The shared bridge must validate origin and source, register its listener before sending `READY`, handle supported host events, and clean up listeners on teardown. See [Free4Talk integration notes](docs/integration/free4talk-protocol.md).
 
 ## Adding a game
 
-1. Create `packages/games/<game-id>`.
-2. Add a package manifest and Nx project configuration.
-3. Implement pure state and action types using `@free4talk/game-sdk`.
-4. Add unit tests for valid moves, invalid moves, terminal states and edge cases.
-5. Add the game's UI to `apps/game-collection`.
-6. Register metadata in `packages/game-registry`.
-7. Add mobile, iframe, keyboard and accessibility checks.
-8. Record code and asset licences in `docs/licensing/THIRD_PARTY_NOTICES.md`.
+1. Create `packages/games/<game-id>` for reusable rules/domain logic when needed.
+2. Create `apps/<game-id>` as the independently deployable application.
+3. Give the app its own manifest, Nx project targets, Vite config, TypeScript config, entry point, assets and tests.
+4. Depend on shared packages through workspace dependencies; never import another app's source.
+5. Add tests for game rules, app behavior, responsive layout and host integration.
+6. Register catalogue metadata in `packages/game-registry` if the collection app is used.
+7. Record code and asset licences in `docs/licensing/THIRD_PARTY_NOTICES.md`.
 
 See [Game development guide](docs/game-development/adding-a-game.md).
 
 ## Deployment
 
-The collection shell builds to `apps/game-collection/dist`. Configure the hosting provider to publish that directory. The Free4Talk App Store entry should point to the deployed HTTPS URL. The app root must include `index.html` and a 48×48 PNG `icon.png`, as required by the App Store submission guide.
+Build an app with `bunx nx run <app-id>:build`. Nx builds the app's required workspace dependencies, and the app's output is isolated at `apps/<app-id>/dist`. Configure the hosting provider for that directory only. Deploying one app must not publish or depend on the collection app or any other game.
+
+The Free4Talk App Store entry for each game should point to that game's deployed HTTPS URL. Follow the official submission requirements for its root document and icon assets.
 
 ## Licence
 
