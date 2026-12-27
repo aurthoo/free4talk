@@ -126,6 +126,57 @@ describe('two-client room generation and multiplayer integration', () => {
     guest.dispose();
   });
 
+  it('isolates two room generations even when participant identities are identical', () => {
+    const bridges = createTwoClientBridge();
+    const ownerTransport = createFree4TalkTransport({
+      bridge: bridges.owner, localPlayerId: 'owner-1', getRecipients: () => ['guest-1'],
+    });
+    const guestTransport = createFree4TalkTransport({
+      bridge: bridges.guest, localPlayerId: 'guest-1', getRecipients: () => ['owner-1'],
+    });
+    const firstGeneration = createTicTacToeRoomSessionId('owner-1');
+    const secondGeneration = createTicTacToeRoomSessionId('owner-1');
+    const ownerFirst = makeSession(ownerTransport, 'owner-1', firstGeneration);
+    const ownerSecond = makeSession(ownerTransport, 'owner-1', secondGeneration);
+    const guestFirst = makeSession(guestTransport, 'guest-1', firstGeneration);
+    const guestSecond = makeSession(guestTransport, 'guest-1', secondGeneration);
+
+    guestFirst.requestSnapshot();
+    guestSecond.requestSnapshot();
+    expect(guestFirst.isSynchronized()).toBe(true);
+    expect(guestSecond.isSynchronized()).toBe(true);
+
+    guestFirst.dispatch({ amount: 7 });
+    expect(ownerFirst.getSnapshot().state.count).toBe(7);
+    expect(guestFirst.getSnapshot().state.count).toBe(7);
+    expect(ownerSecond.getSnapshot().state.count).toBe(0);
+    expect(guestSecond.getSnapshot().state.count).toBe(0);
+
+    // A delayed message carrying the previous generation is ignored by the new room.
+    const staleGenerationMessage = {
+      protocolVersion: 1 as const,
+      sessionId: firstGeneration,
+      messageId: 'delayed-old-room-message',
+      sequence: 99,
+      senderId: 'owner-1',
+      type: 'SESSION_SNAPSHOT',
+      payload: {
+        sessionId: firstGeneration,
+        revision: 99,
+        ownerId: 'owner-1',
+        state: { count: 99 },
+      },
+      sentAt: 999,
+    };
+    bridges.owner.sendTcpMessage('guest-1', staleGenerationMessage);
+    expect(guestSecond.getSnapshot().state.count).toBe(0);
+
+    ownerFirst.dispose();
+    ownerSecond.dispose();
+    guestFirst.dispose();
+    guestSecond.dispose();
+  });
+
   it('does not let a previous lifecycle bootstrap response create a guest session', () => {
     const oldSessionId = createTicTacToeRoomSessionId('owner-1');
     const currentRequest = createTicTacToeBootstrapRequest(
