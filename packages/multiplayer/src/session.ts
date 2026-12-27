@@ -14,6 +14,10 @@ export interface AuthoritativeSessionOptions<TState, TAction> {
   readonly validateAction: (state: TState, action: TAction, senderId: PlayerId) => boolean;
   readonly reduce: (state: TState, action: TAction, senderId: PlayerId) => TState;
   readonly now?: () => number;
+  /** Delay between snapshot recovery attempts. Defaults to 3 seconds. */
+  readonly snapshotRequestTimeoutMs?: number;
+  /** Total request attempts, including the first send. Defaults to 3. */
+  readonly snapshotRequestMaxAttempts?: number;
   readonly createMessageId?: (sequence: number) => string;
 }
 
@@ -57,6 +61,10 @@ export function createAuthoritativeSession<TState, TAction>(
   let outgoingSequence = 0;
   let hasReceivedOwnerSnapshot = snapshot.ownerId === options.localPlayerId;
   let awaitingSnapshot = false;
+  let snapshotRequestAttempts = 0;
+  let snapshotRequestTimer: ReturnType<typeof setTimeout> | null = null;
+  const snapshotRequestTimeoutMs = Math.max(250, options.snapshotRequestTimeoutMs ?? 3_000);
+  const snapshotRequestMaxAttempts = Math.max(1, Math.floor(options.snapshotRequestMaxAttempts ?? 3));
   const listeners = new Set<(next: SessionSnapshot<TState>) => void>();
   const lastSequenceBySender = new Map<PlayerId, number>();
   const now = options.now ?? Date.now;
@@ -75,6 +83,34 @@ export function createAuthoritativeSession<TState, TAction>(
       payload,
       sentAt: now(),
     };
+  };
+
+  const clearSnapshotRequestTimer = () => {
+    if (snapshotRequestTimer !== null) clearTimeout(snapshotRequestTimer);
+    snapshotRequestTimer = null;
+  };
+
+  const sendSnapshotRequest = () => options.transport.sendReliable(
+    createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
+    [snapshot.ownerId],
+  );
+
+  const scheduleSnapshotRequestRetry = () => {
+    clearSnapshotRequestTimer();
+    snapshotRequestTimer = setTimeout(() => {
+      snapshotRequestTimer = null;
+      if (!awaitingSnapshot) return;
+      if (snapshotRequestAttempts >= snapshotRequestMaxAttempts) {
+        awaitingSnapshot = false;
+        return;
+      }
+      if (!sendSnapshotRequest()) {
+        awaitingSnapshot = false;
+        return;
+      }
+      snapshotRequestAttempts += 1;
+      scheduleSnapshotRequestRetry();
+    }, snapshotRequestTimeoutMs);
   };
 
   const publish = (next: SessionSnapshot<TState>) => {
@@ -130,6 +166,8 @@ export function createAuthoritativeSession<TState, TAction>(
     if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) return;
     if (awaitingSnapshot) lastSequenceBySender.set(message.senderId, message.sequence);
     awaitingSnapshot = false;
+    snapshotRequestAttempts = 0;
+    clearSnapshotRequestTimer();
     hasReceivedOwnerSnapshot = true;
     publish(next);
   });
@@ -143,16 +181,23 @@ export function createAuthoritativeSession<TState, TAction>(
         hasReceivedOwnerSnapshot = true;
         return true;
       }
+      if (awaitingSnapshot) return true;
       awaitingSnapshot = true;
-      const sent = options.transport.sendReliable(
-        createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
-        [snapshot.ownerId],
-      );
-      if (!sent) awaitingSnapshot = false;
-      return sent;
+      snapshotRequestAttempts = 1;
+      const sent = sendSnapshotRequest();
+      if (!sent) {
+        awaitingSnapshot = false;
+        snapshotRequestAttempts = 0;
+        return false;
+      }
+      scheduleSnapshotRequestRetry();
+      return true;
     },
     isSynchronized() {
       return hasReceivedOwnerSnapshot;
+    },
+    isSynchronizing() {
+      return awaitingSnapshot;
     },
     dispatch(action: TAction) {
       if (!options.isAction(action)) return;
@@ -168,6 +213,8 @@ export function createAuthoritativeSession<TState, TAction>(
     },
     dispose() {
       unsubscribe();
+      clearSnapshotRequestTimer();
+      awaitingSnapshot = false;
       listeners.clear();
       lastSequenceBySender.clear();
     },
