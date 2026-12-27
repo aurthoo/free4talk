@@ -24,17 +24,17 @@ export class AppErrorBoundary extends Component<
   AppErrorBoundaryProps,
   AppErrorBoundaryState
 > {
-  state: AppErrorBoundaryState = { hasError: false };
+  override state: AppErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): AppErrorBoundaryState {
     return { hasError: true };
   }
 
-  componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
+  override componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
     // The fallback intentionally avoids rendering internal error details to users.
   }
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       return <AppErrorFallback />;
     }
