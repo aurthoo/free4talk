@@ -21,6 +21,9 @@ function createBridgeHarness() {
       if (event.cmd === 'READY') initialized = true;
       handlers.forEach((handler) => handler(event));
     },
+    captureHandlers() {
+      return [...handlers];
+    },
   };
 }
 
@@ -172,6 +175,25 @@ describe('Free4talk host session', () => {
       displayMode: 'NORMAL',
       isOwner: false,
     })).toBe('rejoining');
+  });
+
+  it('ignores queued events from a previous connection after reconnect', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'owner-old', role: 'OWNER' }));
+    const staleCallbacks = harness.captureHandlers();
+
+    session.disconnect();
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'owner-new', role: 'OWNER' }));
+    expect(session.getSnapshot().me).toEqual({ id: 'owner-new', role: 'OWNER' });
+
+    // Simulate a callback already queued by the old bridge subscription.
+    staleCallbacks.forEach((callback) => callback(hostEvent('ME', {
+      id: 'stale-owner', role: 'OWNER',
+    })));
+    expect(session.getSnapshot().me).toEqual({ id: 'owner-new', role: 'OWNER' });
   });
 
   it('makes connect and disconnect idempotent', () => {
