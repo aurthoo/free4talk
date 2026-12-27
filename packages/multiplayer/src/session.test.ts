@@ -313,6 +313,50 @@ describe('authoritative multiplayer session', () => {
     guest.dispose();
   });
 
+  it('survives repeated recovery attempts and ignores a late response from an earlier attempt', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 2),
+      localPlayerId: 'guest',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500,
+      snapshotRequestMaxAttempts: 1,
+    });
+
+    expect(guest.requestSnapshot()).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(guest.isSynchronizing()).toBe(false);
+
+    expect(guest.requestSnapshot()).toBe(true);
+    expect(guest.isSynchronizing()).toBe(true);
+
+    // A response from the previous attempt arrives after the retry started.
+    h.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'),
+      sequence: 1,
+    });
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 2));
+    expect(guest.isSynchronizing()).toBe(true);
+
+    // The current attempt's newer authoritative response completes recovery.
+    h.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 4 } }, 'owner'),
+      sequence: 2,
+    });
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 4 } });
+    expect(guest.isSynchronizing()).toBe(false);
+
+    vi.advanceTimersByTime(2_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    guest.dispose();
+  });
+
   it('cleans up transport and state listeners on dispose', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
