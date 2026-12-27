@@ -76,3 +76,16 @@ The shared `Avatar` renders a circular image with an initials fallback. Provide 
 
 
 The shared `Progress` component supports determinate and indeterminate work. Supply `value` and optional `max` for determinate progress; values are clamped to the valid range. Omit `value` for indeterminate progress. Set an informative `label` or `aria-label` so assistive technology can identify the operation, and pass `aria-valuetext` when a textual description is more useful than the numeric value. Sizes are `small`, `medium`, and `large`. Do not use an indeterminate indicator when a meaningful percentage is available, and avoid presenting a fabricated percentage.
+
+
+## Loading placeholders
+
+Use `Skeleton` to represent the shape of content while it is loading. It is decorative (`aria-hidden`) and must be paired with a meaningful loading label or status elsewhere when the wait needs to be announced. Variants are `text`, `circular`, and `rectangular`; use `width` and `height` for dimensions. The component respects reduced-motion preferences.
+
+## Accordion
+
+Compose `Accordion`, `AccordionItem`, `AccordionTrigger`, and `AccordionContent`. The default is a single-open, collapsible accordion; set `type="multiple"` to allow several expanded items. Use `value` and `onValueChange` for controlled state or `defaultValue` for uncontrolled state. Each item requires a stable unique `value`; an optional `disabled` item prevents toggling. Triggers are native buttons with `aria-expanded` and `aria-controls`, and panels expose a labeled region. Keep the trigger label descriptive and avoid placing interactive controls inside a trigger.
+
+## Popover
+
+Compose `Popover`, `PopoverTrigger`, and `PopoverContent`. The root supports controlled `open`/ `onOpenChange` or `defaultOpen`. Content is conditionally mounted, positioned relative to the root, and supports `start`, `center`, or `end` alignment. It closes on outside pointer interaction or Escape; Escape restores focus to the trigger. Use for compact supplemental content, not modal workflows or long navigation. The content is a non-modal dialog and should include a clear heading and accessible controls where appropriate.
