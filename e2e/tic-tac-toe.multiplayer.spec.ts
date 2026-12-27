@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const gameOrigin = 'http://127.0.0.1:4174';
 const hostOrigin = 'https://www.free4talk.com';
+const gameOrigin = hostOrigin;
+const gameDevServer = 'http://127.0.0.1:4174';
 const hostUrl = `${hostOrigin}/e2e-room`;
 
 type Participant = { id: string; role: 'OWNER' | 'GUEST' | 'SPECTATOR' };
@@ -18,7 +19,7 @@ const hostHarness = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"><title>Free4Talk host E2E harness</title></head>
   <body>
-    <iframe title="Tic-Tac-Toe game" src="${gameOrigin}"></iframe>
+    <iframe title="Tic-Tac-Toe game" src="${gameOrigin}/"></iframe>
     <script>
       (() => {
         const frame = document.querySelector('iframe');
@@ -77,7 +78,16 @@ async function createHostClient(
     }, message);
   });
 
-  await page.route(`${hostOrigin}/**`, (route) =>
+  // The bridge deliberately accepts only the official HTTPS Free4Talk parent
+  // origin. Serve the Vite app through that origin in the test browser so the
+  // iframe is not blocked as mixed content, while proxying its requests locally.
+  await page.route(`${hostOrigin}/**`, async (route) => {
+    const requestUrl = new URL(route.request().url());
+    const targetUrl = `${gameDevServer}${requestUrl.pathname}${requestUrl.search}`;
+    const response = await route.fetch({ url: targetUrl });
+    await route.fulfill({ response });
+  });
+  await page.route(hostUrl, (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: hostHarness }),
   );
   await page.goto(hostUrl);
