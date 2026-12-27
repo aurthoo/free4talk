@@ -25,14 +25,18 @@ function formatClock(milliseconds: number): string {
 function resultMessage(state: ChessMultiplayerState): string {
   const { result } = state;
   if (result.reason === 'draw' || result.reason === 'agreement') return 'The game is a draw';
-  if (result.reason === 'timeout') return `${result.winner === 'w' ? 'White' : 'Black'} wins on time`;
-  if (result.reason === 'resignation') return `${result.winner === 'w' ? 'White' : 'Black'} wins by resignation`;
-  if (result.reason === 'checkmate') return `${result.winner === 'w' ? 'White' : 'Black'} wins by checkmate`;
+  if (result.reason === 'timeout')
+    return `${result.winner === 'w' ? 'White' : 'Black'} wins on time`;
+  if (result.reason === 'resignation')
+    return `${result.winner === 'w' ? 'White' : 'Black'} wins by resignation`;
+  if (result.reason === 'checkmate')
+    return `${result.winner === 'w' ? 'White' : 'Black'} wins by checkmate`;
   return 'Game finished';
 }
 
 function gameMessage(game: ChessState): string {
-  if (game.status === 'checkmate') return `${game.winner === 'w' ? 'White' : 'Black'} wins by checkmate`;
+  if (game.status === 'checkmate')
+    return `${game.winner === 'w' ? 'White' : 'Black'} wins by checkmate`;
   if (game.status === 'draw') return 'The game is a draw';
   return game.turn === 'w' ? 'White to move' : 'Black to move';
 }
@@ -89,9 +93,7 @@ export function App() {
   const standalone = !host.connected;
   const assignment = multiplayer.assignment;
   const isOwner = assignment?.local.id === assignment?.owner.id;
-  const localColor: ChessColor | null = assignment
-    ? isOwner ? 'w' : 'b'
-    : null;
+  const localColor: ChessColor | null = assignment ? (isOwner ? 'w' : 'b') : null;
   const roomStatus = getFree4TalkRoomStatus(host);
   const headerStatus = roomStatusLabel(
     host.connected,
@@ -111,9 +113,8 @@ export function App() {
       !multiplayer.isSynchronizing &&
       multiplayerState?.phase === 'playing' &&
       localColor === currentColor;
-  const shouldShowBoard = standalone ||
-    multiplayerState?.phase === 'playing' ||
-    multiplayerState?.phase === 'finished';
+  const shouldShowBoard =
+    standalone || multiplayerState?.phase === 'playing' || multiplayerState?.phase === 'finished';
 
   useEffect(() => {
     if (multiplayerState?.phase !== 'playing') return;
@@ -152,19 +153,22 @@ export function App() {
     }
   };
 
-  const titleStatus = multiplayerState?.phase === 'finished'
-    ? resultMessage(multiplayerState)
-    : multiplayerState?.phase === 'playing'
-      ? `${localColor === currentColor ? 'Your turn' : 'Opponent’s turn'} · ${currentColor === 'w' ? 'White' : 'Black'}`
-      : multiplayerState?.phase === 'challenge-pending'
-        ? 'Waiting for challenge response'
-        : gameMessage(game);
+  const titleStatus =
+    multiplayerState?.phase === 'finished'
+      ? resultMessage(multiplayerState)
+      : multiplayerState?.phase === 'playing'
+        ? `${localColor === currentColor ? 'Your turn' : 'Opponent’s turn'} · ${currentColor === 'w' ? 'White' : 'Black'}`
+        : multiplayerState?.phase === 'challenge-pending'
+          ? 'Waiting for challenge response'
+          : gameMessage(game);
 
   return (
     <main className="chess-shell">
       <header className="chess-header">
         <div className="brand-lockup">
-          <span className="brand-icon" aria-hidden="true">♞</span>
+          <span className="brand-icon" aria-hidden="true">
+            ♞
+          </span>
           <div>
             <p className="eyebrow">FREE4TALK GAMES</p>
             <h1>Chess</h1>
@@ -185,7 +189,9 @@ export function App() {
               onTimeControlChange={setSelectedMinutes}
               onStart={startOrChallenge}
             />
-          ) : assignment && multiplayer.isReady && multiplayerState &&
+          ) : assignment &&
+            multiplayer.isReady &&
+            multiplayerState &&
             (multiplayerState.phase === 'lobby' || multiplayerState.phase === 'finished') &&
             isOwner ? (
             <NewGamePanel
@@ -193,16 +199,21 @@ export function App() {
               opponent={{ id: assignment.guest.id }}
               onTimeControlChange={setSelectedMinutes}
               onStart={startOrChallenge}
-              actionLabel={multiplayerState.phase === 'finished' ? 'Challenge again' : 'Challenge opponent'}
+              actionLabel={
+                multiplayerState.phase === 'finished' ? 'Challenge again' : 'Challenge opponent'
+              }
             />
-          ) : assignment && multiplayer.isReady && multiplayerState?.phase === 'challenge-pending' ? (
+          ) : assignment &&
+            multiplayer.isReady &&
+            multiplayerState?.phase === 'challenge-pending' ? (
             <Panel className="room-action-panel" aria-label="Chess challenge">
               <p className="eyebrow">CHALLENGE</p>
               <h2>Chess challenge</h2>
               {isOwner ? (
                 <>
                   <p className="panel-description">
-                    Waiting for the GUEST to accept the {multiplayerState.timeControlMinutes}-minute game.
+                    Waiting for the GUEST to accept the {multiplayerState.timeControlMinutes}-minute
+                    game.
                   </p>
                   <Button
                     variant="secondary"
@@ -235,7 +246,9 @@ export function App() {
             <Panel className="room-action-panel" aria-label="Room status">
               <p className="eyebrow">ROOM MATCH</p>
               <h2>Ready when you are</h2>
-              <p className="panel-description">The OWNER can challenge the GUEST to begin a match.</p>
+              <p className="panel-description">
+                The OWNER can challenge the GUEST to begin a match.
+              </p>
             </Panel>
           ) : assignment && multiplayer.isReady && multiplayerState?.phase === 'playing' ? (
             <Panel className="room-action-panel" aria-label="Match controls">
@@ -275,7 +288,9 @@ export function App() {
             <Panel className="room-action-panel" aria-label="Match finished">
               <p className="eyebrow">MATCH FINISHED</p>
               <h2>{resultMessage(multiplayerState)}</h2>
-              {!isOwner && <p className="panel-description">Waiting for the OWNER to start another game.</p>}
+              {!isOwner && (
+                <p className="panel-description">Waiting for the OWNER to start another game.</p>
+              )}
             </Panel>
           ) : (
             <Panel className="room-action-panel" role="status">
@@ -286,7 +301,13 @@ export function App() {
                   ? 'Could not establish this room session. Retry to connect.'
                   : multiplayer.isSynchronizing
                     ? 'Your board is read-only until the OWNER snapshot arrives.'
-                    : roomNotice(host.connected, host.ready, roomStatus, host.participants.length, assignment !== null)}
+                    : roomNotice(
+                        host.connected,
+                        host.ready,
+                        roomStatus,
+                        host.participants.length,
+                        assignment !== null,
+                      )}
               </p>
               {multiplayer.bootstrapFailed && (
                 <Button onClick={multiplayer.retryBootstrap}>Retry connection</Button>
@@ -304,16 +325,21 @@ export function App() {
                 <p className="panel-description">
                   Recent connection and synchronization events. Message payloads are not recorded.
                 </p>
-                <Button variant="secondary" onClick={multiplayer.clearDiagnostics}>Clear</Button>
+                <Button variant="secondary" onClick={multiplayer.clearDiagnostics}>
+                  Clear
+                </Button>
                 <ol className="diagnostics-list">
-                  {multiplayer.diagnostics.slice(-8).reverse().map((event) => (
-                    <li key={event.id}>
-                      <span>{event.code}</span>
-                      <time dateTime={new Date(event.at).toISOString()}>
-                        {new Date(event.at).toLocaleTimeString()}
-                      </time>
-                    </li>
-                  ))}
+                  {multiplayer.diagnostics
+                    .slice(-8)
+                    .reverse()
+                    .map((event) => (
+                      <li key={event.id}>
+                        <span>{event.code}</span>
+                        <time dateTime={new Date(event.at).toISOString()}>
+                          {new Date(event.at).toLocaleTimeString()}
+                        </time>
+                      </li>
+                    ))}
                 </ol>
               </div>
             </details>
@@ -325,7 +351,13 @@ export function App() {
             <div className="match-heading">
               <div>
                 <p className="eyebrow">{standalone ? 'LOCAL PREVIEW' : 'ROOM MATCH'}</p>
-                <h2>{standalone ? 'Play both sides' : multiplayerState?.phase === 'finished' ? 'Game over' : 'Your match'}</h2>
+                <h2>
+                  {standalone
+                    ? 'Play both sides'
+                    : multiplayerState?.phase === 'finished'
+                      ? 'Game over'
+                      : 'Your match'}
+                </h2>
               </div>
               <span className="clock-mode">{shownMinutes} minute clock</span>
             </div>
@@ -355,8 +387,12 @@ export function App() {
                     participantId={assignment.owner.id}
                     color="w"
                     clockLabel={getClockLabel('w')}
-                    isActive={multiplayerState.game.turn === 'w' && multiplayerState.phase === 'playing'}
-                    isSynchronizing={multiplayer.isSynchronizing && multiplayerState.game.turn === 'w'}
+                    isActive={
+                      multiplayerState.game.turn === 'w' && multiplayerState.phase === 'playing'
+                    }
+                    isSynchronizing={
+                      multiplayer.isSynchronizing && multiplayerState.game.turn === 'w'
+                    }
                   />
                   <PlayerProfileCard
                     label="GUEST · Black"
@@ -364,8 +400,12 @@ export function App() {
                     participantId={assignment.guest.id}
                     color="b"
                     clockLabel={getClockLabel('b')}
-                    isActive={multiplayerState.game.turn === 'b' && multiplayerState.phase === 'playing'}
-                    isSynchronizing={multiplayer.isSynchronizing && multiplayerState.game.turn === 'b'}
+                    isActive={
+                      multiplayerState.game.turn === 'b' && multiplayerState.phase === 'playing'
+                    }
+                    isSynchronizing={
+                      multiplayer.isSynchronizing && multiplayerState.game.turn === 'b'
+                    }
                   />
                 </>
               ) : null}
@@ -379,21 +419,31 @@ export function App() {
               />
               <div className="match-footer">
                 <strong className="match-status" aria-live="polite">
-                  {multiplayerState?.phase === 'finished' ? resultMessage(multiplayerState) : titleStatus}
+                  {multiplayerState?.phase === 'finished'
+                    ? resultMessage(multiplayerState)
+                    : titleStatus}
                 </strong>
                 {!standalone && multiplayer.isSynchronizing && (
                   <span className="sync-note">Synchronizing</span>
                 )}
                 {standalone && game.status !== 'playing' && (
-                  <Button variant="secondary" onClick={startOrChallenge}>New game</Button>
+                  <Button variant="secondary" onClick={startOrChallenge}>
+                    New game
+                  </Button>
                 )}
               </div>
             </Panel>
           </section>
         ) : (
           <section className="match-panel match-empty" aria-label="Chess board pending">
-            <div className="empty-board-mark" aria-hidden="true">♞</div>
-            <h2>{multiplayerState?.phase === 'challenge-pending' ? 'Waiting for acceptance' : 'Your board is ready'}</h2>
+            <div className="empty-board-mark" aria-hidden="true">
+              ♞
+            </div>
+            <h2>
+              {multiplayerState?.phase === 'challenge-pending'
+                ? 'Waiting for acceptance'
+                : 'Your board is ready'}
+            </h2>
             <p>
               {multiplayerState?.phase === 'challenge-pending'
                 ? 'The board and clocks appear when the GUEST accepts.'
@@ -403,7 +453,9 @@ export function App() {
         )}
       </div>
 
-      <footer className="chess-footer">A quiet game, together.</footer>
+      <footer className="chess-footer">
+        By <strong>Aurtho</strong>
+      </footer>
     </main>
   );
 }
