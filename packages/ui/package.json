@@ -1,0 +1,11 @@
+{
+  "name": "@free4talk/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "dependencies": { "react": "^19.0.0" }
+}
