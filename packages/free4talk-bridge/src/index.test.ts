@@ -126,6 +126,7 @@ describe('Free4Talk bridge', () => {
     bridge.connect();
     harness.emit({ cmd: 'READY' });
 
+    onEvent.mockClear();
     bridge.disconnect();
     harness.emit({ cmd: 'MESSAGE', from: 'p2', data: 'ignored' });
 
