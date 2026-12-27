@@ -73,7 +73,7 @@ describe('authoritative multiplayer session', () => {
     const validateAction = vi.fn(() => false);
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
-      isAction, validateAction,
+      isAction, isState, validateAction,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     h.emit(makeEnvelope('SESSION_ACTION', { amount: 1 }));
