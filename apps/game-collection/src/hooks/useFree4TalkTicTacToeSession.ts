@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Free4TalkBridgeOptions, Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
+import type { Free4TalkHostEvent, Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
 import {
   createAuthoritativeSession,
   createFree4TalkTransport,
@@ -19,7 +19,7 @@ import {
 type Bridge = {
   sendTcpMessage: (to: string | readonly string[], data: unknown) => boolean;
   sendUdpMessage: (to: string | readonly string[], data: unknown) => boolean;
-  subscribe: (handler: (event: Parameters<NonNullable<Free4TalkBridgeOptions['onEvent']>>[0]) => void) => () => void;
+  subscribe: (handler: (event: Free4TalkHostEvent) => void) => () => void;
 };
 
 interface SessionView {
