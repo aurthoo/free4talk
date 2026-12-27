@@ -2,7 +2,7 @@ name: Deploy apps to Cloudflare Pages
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
     paths:
       - 'apps/**'
       - 'packages/**'
@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     name: Build and deploy ${{ matrix.app }}
     runs-on: ubuntu-latest
     strategy:
@@ -49,14 +50,14 @@ jobs:
           if bunx wrangler@4 pages project list | grep -Fq "$PAGES_PROJECT"; then
             echo "Pages project $PAGES_PROJECT already exists."
           else
-            bunx wrangler@4 pages project create "$PAGES_PROJECT" --production-branch develop
+            bunx wrangler@4 pages project create "$PAGES_PROJECT" --production-branch main
           fi
         env:
           PAGES_PROJECT: ${{ matrix.pages_project }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy app to Cloudflare Pages
-        run: bunx wrangler@4 pages deploy apps/${{ matrix.app }}/dist --project-name=${{ matrix.pages_project }} --branch=develop
+        run: bunx wrangler@4 pages deploy apps/${{ matrix.app }}/dist --project-name=${{ matrix.pages_project }} --branch=main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
