@@ -1,0 +1,133 @@
+import type { Free4TalkHostEvent } from './index';
+
+export type Free4TalkParticipantRole = 'OWNER' | 'GUEST';
+export type Free4TalkDisplayMode = 'NORMAL' | 'MINIMIZED';
+
+export interface Free4TalkParticipant {
+  readonly id: string;
+  readonly role: Free4TalkParticipantRole;
+}
+
+export interface Free4TalkHostSessionSnapshot {
+  readonly connected: boolean;
+  readonly ready: boolean;
+  readonly me: Free4TalkParticipant | null;
+  readonly participants: readonly Free4TalkParticipant[];
+  readonly displayMode: Free4TalkDisplayMode | null;
+  readonly isOwner: boolean;
+}
+
+export interface Free4TalkHostSessionBridge {
+  connect(): void;
+  disconnect(): void;
+  subscribe(handler: (event: Free4TalkHostEvent) => void): () => void;
+  readonly isConnected: boolean;
+  readonly isInitialized: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseParticipant(value: unknown): Free4TalkParticipant | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim()) return null;
+  if (value.role !== 'OWNER' && value.role !== 'GUEST') return null;
+  return { id: value.id, role: value.role };
+}
+
+function sameParticipants(
+  left: readonly Free4TalkParticipant[],
+  right: readonly Free4TalkParticipant[],
+): boolean {
+  return left.length === right.length &&
+    left.every((participant, index) =>
+      participant.id === right[index]?.id && participant.role === right[index]?.role);
+}
+
+/** Owns the verified Free4Talk host lifecycle and exposes immutable room state. */
+export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
+  let snapshot: Free4TalkHostSessionSnapshot = {
+    connected: false,
+    ready: false,
+    me: null,
+    participants: [],
+    displayMode: null,
+    isOwner: false,
+  };
+  const listeners = new Set<(next: Free4TalkHostSessionSnapshot) => void>();
+  let unsubscribe: (() => void) | null = null;
+
+  const publish = (patch: Partial<Free4TalkHostSessionSnapshot>) => {
+    const next = { ...snapshot, ...patch };
+    if (
+      next.connected === snapshot.connected &&
+      next.ready === snapshot.ready &&
+      next.me?.id === snapshot.me?.id &&
+      next.me?.role === snapshot.me?.role &&
+      sameParticipants(next.participants, snapshot.participants) &&
+      next.displayMode === snapshot.displayMode &&
+      next.isOwner === snapshot.isOwner
+    ) return;
+    snapshot = next;
+    listeners.forEach((listener) => listener(snapshot));
+  };
+
+  const handleEvent = (event: Free4TalkHostEvent) => {
+    switch (event.cmd) {
+      case 'ME': {
+        const me = parseParticipant(event.data);
+        if (!me) return;
+        publish({ me, isOwner: me.role === 'OWNER' });
+        return;
+      }
+      case 'PARTICIPANT_LIST': {
+        if (!Array.isArray(event.data)) return;
+        const participants = event.data
+          .map(parseParticipant)
+          .filter((participant): participant is Free4TalkParticipant => participant !== null);
+        publish({ participants });
+        return;
+      }
+      case 'DISPLAY_MODE':
+        if (event.data === 'NORMAL' || event.data === 'MINIMIZED') {
+          publish({ displayMode: event.data });
+        }
+        return;
+      case 'READY':
+        publish({ ready: true });
+        return;
+      case 'MESSAGE':
+        return;
+    }
+  };
+
+  return {
+    connect() {
+      if (unsubscribe) return;
+      unsubscribe = bridge.subscribe(handleEvent);
+      bridge.connect();
+      publish({ connected: bridge.isConnected, ready: bridge.isInitialized });
+    },
+    disconnect() {
+      if (!unsubscribe) return;
+      unsubscribe();
+      unsubscribe = null;
+      bridge.disconnect();
+      publish({
+        connected: false,
+        ready: false,
+        me: null,
+        participants: [],
+        displayMode: null,
+        isOwner: false,
+      });
+    },
+    getSnapshot() {
+      return snapshot;
+    },
+    subscribe(listener: (next: Free4TalkHostSessionSnapshot) => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
