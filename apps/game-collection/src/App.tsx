@@ -34,13 +34,18 @@ export function App() {
     if (!multiplayer.isReady) setSoloState(createInitialState());
   };
 
-  const turnLabel = state.status === 'won'
+  const rematch = multiplayer.snapshot?.state.rematch;
+  const rematchMessage = rematch?.status === 'pending'
+    ? rematch.requestedBy === host.me?.id ? 'Waiting for opponent to accept' : 'Opponent requested a rematch'
+    : null;
+
+  const turnLabel = rematchMessage ?? (state.status === 'won'
     ? `${state.winner} wins`
     : state.status === 'draw'
       ? 'It is a draw'
       : multiplayer.isReady && localMark
         ? state.nextPlayer === localMark ? `Your turn · ${localMark}` : `Opponent’s turn · ${state.nextPlayer}`
-        : `${state.nextPlayer}’s turn`;
+        : `${state.nextPlayer}’s turn`);
 
   return (
     <main className="shell">
@@ -87,7 +92,22 @@ export function App() {
             <strong className="turn-status" aria-live="polite">
               {host.connected && host.ready && !multiplayer.isReady ? 'Waiting for a second player' : turnLabel}
             </strong>
-            <Button variant="secondary" onClick={reset} disabled={multiplayer.isReady}>New game</Button>
+            {#if multiplayer.isReady && state.status !== 'playing'}
+              {rematch?.status === 'pending' ? (
+                rematch.requestedBy === host.me?.id ? (
+                  <Button variant="secondary" onClick={() => multiplayer.dispatch({ type: 'REMATCH_CANCEL' })}>Cancel request</Button>
+                ) : (
+                  <div className="rematch-actions">
+                    <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_ACCEPT' })}>Accept rematch</Button>
+                    <Button variant="secondary" onClick={() => multiplayer.dispatch({ type: 'REMATCH_DECLINE' })}>Decline</Button>
+                  </div>
+                )
+              ) : (
+                <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_REQUEST' })}>Request rematch</Button>
+              )}
+            ) : !host.connected ? (
+              <Button variant="secondary" onClick={reset}>New game</Button>
+            ) : null}
           </div>
         </Panel>
 
