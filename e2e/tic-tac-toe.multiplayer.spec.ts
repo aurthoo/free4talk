@@ -81,12 +81,18 @@ async function createHostClient(
   // The bridge deliberately accepts only the official HTTPS Free4Talk parent
   // origin. Serve the Vite app through that origin in the test browser so the
   // iframe is not blocked as mixed content, while proxying its requests locally.
-  await page.route(`${hostOrigin}/**`, async (route) => {
+  const proxyGameRequest = async (route: import('@playwright/test').Route) => {
     const requestUrl = new URL(route.request().url());
     const targetUrl = `${gameDevServer}${requestUrl.pathname}${requestUrl.search}`;
     const response = await route.fetch({ url: targetUrl });
     await route.fulfill({ response });
-  });
+  };
+
+  await page.route(`${hostOrigin}/**`, proxyGameRequest);
+  // Match the iframe's exact root URL explicitly as well. Some browser engines
+  // do not apply the trailing /** glob to the bare origin root consistently;
+  // an unmatched request would load the real Free4Talk site instead of Vite.
+  await page.route(`${hostOrigin}/`, proxyGameRequest);
   await page.route(`${hostOrigin}/external-app-client.html**`, (route) =>
     route.fulfill({
       status: 200,
