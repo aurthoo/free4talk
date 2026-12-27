@@ -66,6 +66,8 @@ export function createAuthoritativeSession<TState, TAction>(
   const snapshotRequestTimeoutMs = Math.max(250, options.snapshotRequestTimeoutMs ?? 3_000);
   const snapshotRequestMaxAttempts = Math.max(1, Math.floor(options.snapshotRequestMaxAttempts ?? 3));
   const listeners = new Set<(next: SessionSnapshot<TState>) => void>();
+  const synchronizationListeners = new Set<(synchronizing: boolean) => void>();
+  const publishSynchronization = () => synchronizationListeners.forEach((listener) => listener(awaitingSnapshot));
   const lastSequenceBySender = new Map<PlayerId, number>();
   const now = options.now ?? Date.now;
   const createMessageId = options.createMessageId ??
@@ -102,10 +104,12 @@ export function createAuthoritativeSession<TState, TAction>(
       if (!awaitingSnapshot) return;
       if (snapshotRequestAttempts >= snapshotRequestMaxAttempts) {
         awaitingSnapshot = false;
+        publishSynchronization();
         return;
       }
       if (!sendSnapshotRequest()) {
         awaitingSnapshot = false;
+        publishSynchronization();
         return;
       }
       snapshotRequestAttempts += 1;
@@ -166,6 +170,7 @@ export function createAuthoritativeSession<TState, TAction>(
     if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) return;
     if (awaitingSnapshot) lastSequenceBySender.set(message.senderId, message.sequence);
     awaitingSnapshot = false;
+    publishSynchronization();
     snapshotRequestAttempts = 0;
     clearSnapshotRequestTimer();
     hasReceivedOwnerSnapshot = true;
@@ -183,10 +188,12 @@ export function createAuthoritativeSession<TState, TAction>(
       }
       if (awaitingSnapshot) return true;
       awaitingSnapshot = true;
+      publishSynchronization();
       snapshotRequestAttempts = 1;
       const sent = sendSnapshotRequest();
       if (!sent) {
         awaitingSnapshot = false;
+        publishSynchronization();
         snapshotRequestAttempts = 0;
         return false;
       }
@@ -211,11 +218,17 @@ export function createAuthoritativeSession<TState, TAction>(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    subscribeSynchronization(listener) {
+      synchronizationListeners.add(listener);
+      return () => synchronizationListeners.delete(listener);
+    },
     dispose() {
       unsubscribe();
       clearSnapshotRequestTimer();
       awaitingSnapshot = false;
+      publishSynchronization();
       listeners.clear();
+      synchronizationListeners.clear();
       lastSequenceBySender.clear();
     },
   };
