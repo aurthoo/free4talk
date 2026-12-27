@@ -70,3 +70,6 @@ export function GameRoot() {
   );
 }
 ```
+
+
+The shared `Avatar` renders a circular image with an initials fallback. Provide a meaningful `alt` label for participant identity; the internal image is decorative because the wrapper exposes that label as its accessible name. If `src` is missing or fails to load, the component displays explicit `fallback` content or derives initials from the first and last words of `alt`. Changing the image source allows a new image to load after an earlier failure. Sizes are `small`, `medium`, `large`, and `xlarge`; use the component for identity decoration, not as a substitute for the host's participant tiles or controls.
