@@ -8,7 +8,7 @@ import {
   parseTicTacToeBootstrapResponse,
   TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
 } from './room-generation';
-import type { GameEnvelope, GameTransport } from './index';
+import type { GameTransport } from './index';
 
 interface State { count: number }
 interface Action { amount: number }
