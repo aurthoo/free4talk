@@ -32,23 +32,6 @@
         "vitest": "^3.0.0",
       },
     },
-    "apps/game-collection": {
-      "name": "@free4talk/game-collection",
-      "version": "0.1.0",
-      "dependencies": {
-        "@free4talk/app-runtime": "workspace:*",
-        "@free4talk/game-registry": "workspace:*",
-        "@free4talk/ui": "workspace:*",
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0",
-      },
-      "devDependencies": {
-        "@vitejs/plugin-react": "^4.3.4",
-        "typescript": "^5.7.2",
-        "vite": "^6.0.0",
-        "vitest": "^3.0.0",
-      },
-    },
     "apps/tic-tac-toe": {
       "name": "@free4talk/tic-tac-toe-app",
       "version": "0.1.0",
@@ -419,8 +402,6 @@
     "@free4talk/device-capabilities": ["@free4talk/device-capabilities@workspace:packages/device-capabilities"],
 
     "@free4talk/free4talk-bridge": ["@free4talk/free4talk-bridge@workspace:packages/free4talk-bridge"],
-
-    "@free4talk/game-collection": ["@free4talk/game-collection@workspace:apps/game-collection"],
 
     "@free4talk/game-registry": ["@free4talk/game-registry@workspace:packages/game-registry"],
 
