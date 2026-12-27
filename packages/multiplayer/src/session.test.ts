@@ -98,6 +98,54 @@ describe('authoritative multiplayer session', () => {
     expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 5 } });
   });
 
+
+  it('requests and receives an authoritative snapshot after reconnect', () => {
+    const ownerHarness = createTransport();
+    const guestHarness = createTransport();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: { ...makeSnapshot('owner', 4), state: { count: 9 } },
+      localPlayerId: 'owner', transport: ownerHarness.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 7),
+      localPlayerId: 'guest', transport: guestHarness.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+
+    expect(guest.isSynchronized()).toBe(false);
+    expect(guest.requestSnapshot()).toBe(true);
+    const request = guestHarness.sendReliable.mock.calls[0]?.[0];
+    expect(request).toMatchObject({ type: 'SESSION_SNAPSHOT_REQUEST', payload: { knownRevision: 7 } });
+
+    ownerHarness.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 7 }, 'guest'));
+    const response = ownerHarness.sendReliable.mock.calls[0]?.[0] as GameEnvelope;
+    expect(response).toMatchObject({
+      type: 'SESSION_SNAPSHOT',
+      payload: { revision: 4, state: { count: 9 } },
+    });
+    guestHarness.emit({ ...response, senderId: 'owner', sequence: 1, messageId: 'owner:1' });
+    expect(guest.isSynchronized()).toBe(true);
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 9 } });
+  });
+
+  it('does not accept unsolicited stale snapshots or malformed recovery requests', () => {
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 3), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'));
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
+    expect(guest.isSynchronized()).toBe(false);
+    expect(guest.requestSnapshot()).toBe(true);
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'), sequence: 2 });
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 2 } });
+  });
+
   it('cleans up transport and state listeners on dispose', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
