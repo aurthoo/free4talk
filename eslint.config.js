@@ -42,6 +42,8 @@ export default [
         HTMLTextAreaElement: 'readonly',
         Node: 'readonly',
         PointerEvent: 'readonly',
+        KeyboardEvent: 'readonly',
+        WindowEventMap: 'readonly',
         clearTimeout: 'readonly',
         requestAnimationFrame: 'readonly',
         setTimeout: 'readonly',
