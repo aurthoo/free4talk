@@ -73,6 +73,7 @@ export function useDeviceCapabilities(): DeviceCapabilities {
       DeviceOrientationEvent?: PermissionSensor;
       DeviceMotionEvent?: PermissionSensor;
     };
+    if (!sensorWindow.DeviceOrientationEvent && !sensorWindow.DeviceMotionEvent) return false;
     try {
       const permissions = await Promise.all([
         sensorWindow.DeviceOrientationEvent?.requestPermission
