@@ -54,6 +54,14 @@ Shared UI, host bridge, multiplayer primitives, device capabilities and SDK cont
 
 `apps/game-collection` may remain as an optional discovery/catalog experience. It can display game metadata and link to each game's independently deployed URL. It must not be the runtime container that bundles all games, and individual games must not depend on it.
 
+## Current extraction status
+
+- [x] `apps/tic-tac-toe` exists as an independent Vite/Nx application with its own package, project targets, HTML entry point, TypeScript configuration, styles, host-session hooks and app-level test.
+- [ ] Move the Free4Talk collection to a metadata-and-links-only catalog; its legacy playable Tic-Tac-Toe implementation remains temporarily during the migration safety window.
+- [ ] Add app-scoped deployment workflows after the deployment provider and required environment variables are selected.
+
+The standalone game currently builds to `apps/tic-tac-toe/dist`. Root convenience commands are `bun run dev:tic-tac-toe` and `bun run build:tic-tac-toe`; the canonical Nx targets remain `nx run tic-tac-toe:dev` and `nx run tic-tac-toe:build`.
+
 ## Migration policy
 
 The existing `apps/game-collection` currently owns the playable game experience. Migrate each game into its own app in small, verifiable steps:
