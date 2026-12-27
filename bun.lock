@@ -84,6 +84,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@free4talk/game-sdk": "workspace:*",
+        "@free4talk/free4talk-bridge": "workspace:*",
       },
     },
     "packages/ui": {
