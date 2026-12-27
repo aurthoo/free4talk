@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuthoritativeSession } from './session';
 import type { GameEnvelope, GameTransport, SessionSnapshot } from './index';
 
@@ -39,6 +39,7 @@ const isState = (value: unknown): value is State =>
   'count' in value && typeof value.count === 'number' && Number.isFinite(value.count);
 
 describe('authoritative multiplayer session', () => {
+  afterEach(() => { vi.useRealTimers(); });
   it('validates, reduces and broadcasts actions at the OWNER', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
@@ -147,6 +148,57 @@ describe('authoritative multiplayer session', () => {
     expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 2 } });
   });
 
+
+
+  it('retries a lost snapshot request and stops after the configured attempts', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 4), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 1_000,
+      snapshotRequestMaxAttempts: 3,
+    });
+
+    expect(guest.requestSnapshot()).toBe(true);
+    expect(guest.isSynchronizing()).toBe(true);
+    expect(h.sendReliable).toHaveBeenCalledTimes(1);
+    expect(guest.requestSnapshot()).toBe(true);
+    expect(h.sendReliable).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(1_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(3);
+    expect(guest.isSynchronizing()).toBe(true);
+    vi.advanceTimersByTime(1_000);
+    expect(guest.isSynchronizing()).toBe(false);
+    expect(guest.isSynchronized()).toBe(false);
+
+    expect(guest.requestSnapshot()).toBe(true);
+    expect(h.sendReliable).toHaveBeenCalledTimes(4);
+    guest.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('clears the retry timer when the OWNER snapshot arrives', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 2), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 1_000,
+    });
+    guest.requestSnapshot();
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'), sequence: 1 });
+    expect(guest.isSynchronized()).toBe(true);
+    expect(guest.isSynchronizing()).toBe(false);
+    vi.advanceTimersByTime(5_000);
+    expect(h.sendReliable).toHaveBeenCalledTimes(1);
+    guest.dispose();
+  });
 
   it('re-establishes per-peer sequence baselines during reconnect recovery', () => {
     const ownerHarness = createTransport();
