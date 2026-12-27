@@ -4,6 +4,20 @@ const hostOrigin = 'https://www.free4talk.com';
 const gameOrigin = hostOrigin;
 const gameDevServer = 'http://127.0.0.1:4174';
 const hostUrl = `${hostOrigin}/e2e-room`;
+const hostDiagnostics: string[] = [];
+
+test.beforeEach(() => {
+  hostDiagnostics.length = 0;
+});
+
+test.afterEach(async (_fixtures, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus && hostDiagnostics.length > 0) {
+    await testInfo.attach('host-iframe-diagnostics', {
+      body: hostDiagnostics.join('\\n'),
+      contentType: 'text/plain',
+    });
+  }
+});
 
 type Participant = { id: string; role: 'OWNER' | 'GUEST' | 'SPECTATOR' };
 type RelayMessage = { from: string; to: string; data: unknown };
@@ -64,6 +78,14 @@ async function createHostClient(
   const page = await context.newPage();
   let peerClient: HostClient | null = null;
 
+  page.on('requestfailed', (request) => {
+    hostDiagnostics.push(`Request failed: ${request.method()} ${request.url()} (${request.failure()?.errorText ?? 'unknown'})`);
+  });
+  page.on('pageerror', (error) => hostDiagnostics.push(`Page error: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') hostDiagnostics.push(`Console error: ${message.text()}`);
+  });
+
   await page.exposeBinding('relayGameMessage', async (_source, message: RelayMessage) => {
     if (!peerClient || !message.to.split('|').includes(peerClient.id)) return;
     await peerClient.page.evaluate((incoming) => {
@@ -84,7 +106,16 @@ async function createHostClient(
   const proxyGameRequest = async (route: import('@playwright/test').Route) => {
     const requestUrl = new URL(route.request().url());
     const targetUrl = `${gameDevServer}${requestUrl.pathname}${requestUrl.search}`;
-    const response = await route.fetch({ url: targetUrl });
+    const response = await route.fetch({
+      url: targetUrl,
+      // Preserve the local Vite host identity when proxying a request whose
+      // browser-visible origin is the official HTTPS host. Firefox is stricter
+      // about forwarding the original Host header through route.fetch.
+      headers: { ...route.request().headers(), host: '127.0.0.1:4174' },
+    });
+    if (!response.ok()) {
+      hostDiagnostics.push(`Proxy ${requestUrl.href} -> ${targetUrl} returned ${response.status()}`);
+    }
     await route.fulfill({ response });
   };
 
