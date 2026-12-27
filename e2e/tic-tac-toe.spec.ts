@@ -27,3 +27,29 @@ test('standalone game stays within a narrow mobile viewport', async ({ page }) =
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+
+test('desktop Free4Talk embed keeps the full board visible in a 500px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto(gameUrl);
+
+  const header = page.locator('.topbar');
+  const board = page.getByRole('group', { name: 'Tic-Tac-Toe board' });
+  await expect(header).toBeVisible();
+  await expect(board).toBeVisible();
+
+  const layout = await page.evaluate(() => {
+    const headerRect = document.querySelector('.topbar')!.getBoundingClientRect();
+    const boardRect = document.querySelector('.board')!.getBoundingClientRect();
+    return {
+      headerHeight: headerRect.height,
+      boardBottom: boardRect.bottom,
+      viewportHeight: window.innerHeight,
+      boardSize: boardRect.width,
+    };
+  });
+
+  expect(layout.headerHeight).toBeLessThanOrEqual(40);
+  expect(layout.boardSize).toBeGreaterThanOrEqual(280);
+  expect(layout.boardBottom).toBeLessThanOrEqual(layout.viewportHeight);
+});
