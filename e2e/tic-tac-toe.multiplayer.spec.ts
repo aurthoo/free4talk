@@ -53,7 +53,13 @@ const hostHarness = `<!doctype html>
           identity = nextIdentity;
           participants = nextParticipants;
           send({ cmd: 'ME', data: identity });
-          send({ cmd: 'PARTICIPANT_LIST', data: participants });
+          // Production Free4Talk hosts report remote participants only; the
+          // local participant is identified exclusively through ME. Mirror
+          // that contract so the suite exercises the real host shape.
+          send({
+            cmd: 'PARTICIPANT_LIST',
+            data: participants.filter((p) => p.id !== nextIdentity.id),
+          });
           send({ cmd: 'READY' });
         };
         window.addEventListener('message', (event) => {
