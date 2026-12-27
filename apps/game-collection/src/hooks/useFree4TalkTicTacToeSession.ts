@@ -103,6 +103,7 @@ export function useFree4TalkTicTacToeSession(
   return {
     snapshot: view?.snapshot ?? null,
     dispatch,
+    retrySynchronization: () => view?.session.requestSnapshot() ?? false,
     isReady: view !== null && view.session.isSynchronized(),
     isSynchronizing,
   };
