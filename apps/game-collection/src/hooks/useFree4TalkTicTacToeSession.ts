@@ -98,7 +98,7 @@ export function useFree4TalkTicTacToeSession(
       setIsSynchronizing(session.isSynchronizing());
       unsubscribeSynchronization = session.subscribeSynchronization(setIsSynchronizing);
       unsubscribeSession = session.subscribe((snapshot) => {
-        setView((current) => current?.session === session ? { snapshot, session } : current);
+        setView((current) => current?.session === session ? { snapshot, session, assignmentKey } : current);
       });
       if (!isOwner) session.requestSnapshot();
     };
