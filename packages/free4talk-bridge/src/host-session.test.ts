@@ -291,6 +291,29 @@ describe('Free4talk host session', () => {
     })).toBeNull();
   });
 
+
+  it('invalidates an active game assignment when the OWNER leaves the room', () => {
+    const active = {
+      connected: true,
+      ready: true,
+      me: { id: 'guest-1', role: 'GUEST' as const },
+      participants: [
+        { id: 'owner-1', role: 'OWNER' as const },
+        { id: 'guest-1', role: 'GUEST' as const },
+      ],
+      displayMode: 'NORMAL' as const,
+      isOwner: false,
+    };
+    expect(getFree4TalkGameAssignment(active)).not.toBeNull();
+
+    const ownerLeft = {
+      ...active,
+      participants: [{ id: 'guest-1', role: 'GUEST' as const }],
+    };
+    expect(getFree4TalkGameAssignment(ownerLeft)).toBeNull();
+    expect(getFree4TalkRoomStatus(ownerLeft)).toBe('owner-left');
+  });
+
   it('makes connect and disconnect idempotent', () => {
     const harness = createBridgeHarness();
     const session = createFree4TalkHostSession(harness.bridge);
