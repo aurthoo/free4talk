@@ -8,7 +8,8 @@
     "build": "vite build",
     "test": "vitest run",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
     "@free4talk/game-sdk": "workspace:*",
