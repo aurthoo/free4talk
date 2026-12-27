@@ -2,21 +2,28 @@ import { describe, expect, it } from 'vitest';
 import {
   createTicTacToeMultiplayerState,
   isTicTacToeMoveAction,
+  isTicTacToeMultiplayerAction,
   isTicTacToeMultiplayerState,
   reduceTicTacToeMultiplayerState,
   validateTicTacToeMove,
 } from './multiplayer';
 
+function completedGame() {
+  const initial = createTicTacToeMultiplayerState('owner', 'guest');
+  const moves: Array<[number, string]> = [
+    [0, 'owner'], [3, 'guest'], [1, 'owner'], [4, 'guest'], [2, 'owner'],
+  ];
+  return moves.reduce((state, [index, sender]) =>
+    reduceTicTacToeMultiplayerState(state, { type: 'MOVE', index }, sender), initial);
+}
+
 describe('Tic-Tac-Toe multiplayer rules', () => {
   it('assigns X to OWNER and O to GUEST', () => {
     expect(createTicTacToeMultiplayerState('owner', 'guest')).toEqual({
-      game: {
-        board: Array(9).fill(null),
-        nextPlayer: 'X',
-        status: 'playing',
-        winner: null,
-      },
+      game: { board: Array(9).fill(null), nextPlayer: 'X', status: 'playing', winner: null },
       players: { X: 'owner', O: 'guest' },
+      round: 1,
+      rematch: { status: 'none', requestedBy: null },
     });
   });
 
@@ -25,10 +32,11 @@ describe('Tic-Tac-Toe multiplayer rules', () => {
     expect(() => createTicTacToeMultiplayerState('same', 'same')).toThrow();
   });
 
-  it('validates move payloads and rejects malformed indexes', () => {
+  it('validates move and rematch action payloads', () => {
     expect(isTicTacToeMoveAction({ type: 'MOVE', index: 4 })).toBe(true);
     expect(isTicTacToeMoveAction({ type: 'MOVE', index: 9 })).toBe(false);
-    expect(isTicTacToeMoveAction({ type: 'RESET' })).toBe(false);
+    expect(isTicTacToeMultiplayerAction({ type: 'REMATCH_REQUEST' })).toBe(true);
+    expect(isTicTacToeMultiplayerAction({ type: 'RESET' })).toBe(false);
   });
 
   it('allows only the player whose mark is active to move', () => {
@@ -47,10 +55,42 @@ describe('Tic-Tac-Toe multiplayer rules', () => {
     expect(afterGuest.game.board[1]).toBe('O');
   });
 
-  it('validates replicated multiplayer state before accepting snapshots', () => {
+  it('validates replicated state including rematch metadata', () => {
     const state = createTicTacToeMultiplayerState('owner', 'guest');
     expect(isTicTacToeMultiplayerState(state)).toBe(true);
     expect(isTicTacToeMultiplayerState({ ...state, players: { X: 'owner', O: 'owner' } })).toBe(false);
     expect(isTicTacToeMultiplayerState({ ...state, game: { ...state.game, board: [null] } })).toBe(false);
+    expect(isTicTacToeMultiplayerState({ ...state, rematch: { status: 'pending', requestedBy: null } })).toBe(false);
+  });
+
+  it('requires a terminal game and opponent consent for rematches', () => {
+    const initial = createTicTacToeMultiplayerState('owner', 'guest');
+    expect(validateTicTacToeMove(initial, { type: 'REMATCH_REQUEST' }, 'owner')).toBe(false);
+    const finished = completedGame();
+    expect(finished.game.status).toBe('won');
+    expect(validateTicTacToeMove(finished, { type: 'REMATCH_REQUEST' }, 'owner')).toBe(true);
+    const requested = reduceTicTacToeMultiplayerState(finished, { type: 'REMATCH_REQUEST' }, 'owner');
+    expect(requested.rematch).toEqual({ status: 'pending', requestedBy: 'owner' });
+    expect(validateTicTacToeMove(requested, { type: 'REMATCH_ACCEPT' }, 'owner')).toBe(false);
+    expect(validateTicTacToeMove(requested, { type: 'REMATCH_ACCEPT' }, 'guest')).toBe(true);
+  });
+
+  it('starts the next round only after acceptance; supports decline and cancellation', () => {
+    const finished = completedGame();
+    const requested = reduceTicTacToeMultiplayerState(finished, { type: 'REMATCH_REQUEST' }, 'owner');
+    const declined = reduceTicTacToeMultiplayerState(requested, { type: 'REMATCH_DECLINE' }, 'guest');
+    expect(declined.game).toBe(finished.game);
+    expect(declined.rematch).toEqual({ status: 'none', requestedBy: null });
+
+    const requestedAgain = reduceTicTacToeMultiplayerState(declined, { type: 'REMATCH_REQUEST' }, 'guest');
+    const cancelled = reduceTicTacToeMultiplayerState(requestedAgain, { type: 'REMATCH_CANCEL' }, 'guest');
+    expect(cancelled.rematch.status).toBe('none');
+
+    const pending = reduceTicTacToeMultiplayerState(finished, { type: 'REMATCH_REQUEST' }, 'owner');
+    const accepted = reduceTicTacToeMultiplayerState(pending, { type: 'REMATCH_ACCEPT' }, 'guest');
+    expect(accepted.round).toBe(2);
+    expect(accepted.game.status).toBe('playing');
+    expect(accepted.game.board).toEqual(Array(9).fill(null));
+    expect(accepted.rematch).toEqual({ status: 'none', requestedBy: null });
   });
 });
