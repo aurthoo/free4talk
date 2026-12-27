@@ -37,3 +37,36 @@ The compound `Tabs` API consists of `Tabs`, `TabsList`, `TabsTrigger`, and `Tabs
 
 
 `Switch` is a native checkbox exposed with `role="switch"` semantics. Use `checked`/`defaultChecked` and `onCheckedChange` for boolean state, or retain the native `onChange` event when integrating with form libraries. An optional visible `label` is associated with the input; optional `description` is connected through `aria-describedby`. Keep the switch label concise and use the control for immediate binary settings rather than form submission choices. The focus ring remains visible for keyboard users, and the touch target meets the shared 44px minimum.
+
+
+The shared toast system is exposed through `ToastProvider` and `useToast`. Wrap an application or game root once with the provider, then call `const { toast, dismiss } = useToast()` from descendants. A notification accepts a required `title`, optional `description`, one of `default`, `success`, `error`, `warning`, or `info`, and an optional duration in milliseconds (default 5000; `0` disables automatic dismissal). `toast(input)` returns an ID; pass it to `dismiss(id)`, or call `dismiss()` to clear all notifications. The provider keeps a bounded queue (five by default), supports top/bottom and centered/right placement, pauses its dismissal timer while a toast is hovered or focused, and cleans up timers on dismissal/unmount. Error notifications use `role="alert"`; other variants use `role="status"`. Keep messages brief, avoid using toasts for critical information that must remain visible, and do not duplicate the Free4Talk host's own connection or participant UI.
+
+Example:
+
+```tsx
+import { ToastProvider, useToast } from '@free4talk/ui';
+
+function SaveButton() {
+  const { toast } = useToast();
+
+  return (
+    <button
+      onClick={() => toast({
+        title: 'Settings saved',
+        description: 'Your preferences have been updated.',
+        variant: 'success',
+      })}
+    >
+      Save
+    </button>
+  );
+}
+
+export function GameRoot() {
+  return (
+    <ToastProvider>
+      <SaveButton />
+    </ToastProvider>
+  );
+}
+```
