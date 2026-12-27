@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createFree4TalkBridge } from '@free4talk/free4talk-bridge';
 import { gameCatalog } from '@free4talk/game-registry';
-import { createInitialState, playMove, type Mark, type TicTacToeState } from '@free4talk/tic-tac-toe';
+import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
 
 export function App() {
   const [hostStatus, setHostStatus] = useState('Standalone preview');
