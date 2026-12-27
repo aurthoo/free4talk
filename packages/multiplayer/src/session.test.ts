@@ -182,6 +182,29 @@ describe('authoritative multiplayer session', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('notifies subscribers when synchronization starts, succeeds, and times out', () => {
+    vi.useFakeTimers();
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      snapshotRequestTimeoutMs: 500,
+      snapshotRequestMaxAttempts: 1,
+    });
+    const statuses: boolean[] = [];
+    guest.subscribeSynchronization((value) => statuses.push(value));
+
+    guest.requestSnapshot();
+    expect(statuses).toEqual([true]);
+    vi.advanceTimersByTime(500);
+    expect(statuses).toEqual([true, false]);
+    expect(guest.requestSnapshot()).toBe(true);
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', makeSnapshot('owner', 2), 'owner'), sequence: 2 });
+    expect(statuses).toEqual([true, false, true, false]);
+    guest.dispose();
+  });
+
   it('clears the retry timer when the OWNER snapshot arrives', () => {
     vi.useFakeTimers();
     const h = createTransport();
