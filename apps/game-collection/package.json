@@ -14,6 +14,8 @@
     "@free4talk/free4talk-bridge": "workspace:*",
     "@free4talk/game-registry": "workspace:*",
     "@free4talk/tic-tac-toe": "workspace:*",
+    "@free4talk/ui": "workspace:*",
+    "@free4talk/device-capabilities": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
