@@ -19,7 +19,7 @@ Install exactly the locked dependencies:
 bun install --frozen-lockfile
 ```
 
-Run the required CI pipeline:
+Run the required quality pipeline:
 
 ```sh
 bun run ci
@@ -34,6 +34,22 @@ The command runs, in order:
 
 The command stops at the first failure and returns a non-zero exit code.
 
+## Responsive browser tests
+
+The GitHub Actions workflow runs a separate Playwright Chromium job after quality checks. It covers narrow phone, standard phone, tablet, laptop, and desktop viewport widths and checks for horizontal overflow.
+
+Install the browser once on a local machine:
+
+```sh
+bunx playwright install chromium
+```
+
+Run the browser suite:
+
+```sh
+bun run e2e
+```
+
 ## Before pushing
 
 ```sh
@@ -41,20 +57,11 @@ git status --short
 bun --version
 bun install --frozen-lockfile
 bun run ci
+bun run e2e
 git push origin develop
 ```
 
-Do not push when `bun run ci` fails. Fix the first reported failure and rerun the full pipeline.
-
-## Optional end-to-end tests
-
-When Playwright browsers and the required test environment are installed, run:
-
-```sh
-bun run e2e
-```
-
-E2E tests remain separate until the repository has a stable browser-test setup.
+Do not push when either required command fails. Fix the first reported failure and rerun the full pipeline.
 
 ## Environment parity
 
