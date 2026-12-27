@@ -441,3 +441,28 @@ button { -webkit-tap-highlight-color: transparent; }
   background: linear-gradient(145deg, #263b58, #15243a); font-weight: 750;
   letter-spacing: .025em; line-height: 1; user-select: none;
 }
+
+
+.f4t-progress { display: block; width: 100%; min-width: 0; }
+.f4t-progress__track {
+  position: relative; display: block; width: 100%; overflow: hidden;
+  border-radius: 999px; background: #26374d;
+}
+.f4t-progress--small .f4t-progress__track { height: 5px; }
+.f4t-progress--medium .f4t-progress__track { height: 8px; }
+.f4t-progress--large .f4t-progress__track { height: 12px; }
+.f4t-progress__indicator {
+  display: block; height: 100%; max-width: 100%; border-radius: inherit;
+  background: var(--f4t-color-accent); transition: width 180ms ease;
+}
+.f4t-progress--indeterminate .f4t-progress__indicator {
+  position: absolute; width: 38%; animation: f4t-progress-indeterminate 1.25s ease-in-out infinite;
+}
+@keyframes f4t-progress-indeterminate {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(270%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .f4t-progress__indicator { transition: none; }
+  .f4t-progress--indeterminate .f4t-progress__indicator { animation: none; width: 100%; opacity: .65; }
+}
