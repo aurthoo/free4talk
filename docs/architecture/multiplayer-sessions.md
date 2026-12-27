@@ -45,3 +45,8 @@ The OWNER is the room-level application authority for the life of the session, n
 ## Tic-Tac-Toe rematch lifecycle
 
 A rematch is a synchronized, consent-based action sequence. Either player may request one after the current round reaches a terminal state. The other player may accept or decline; the requester may cancel while the request is pending. Only an accepted request resets the board and increments the round number. All transitions pass through the same OWNER-authoritative validation and snapshot broadcast path, so a local UI action never resets only one participant's board. A new round preserves the OWNER=X and GUEST=O seat assignments.
+
+
+## Room departure states
+
+The host-session layer derives a room status from the latest host-authenticated `ME` identity and `PARTICIPANT_LIST` roster. A guest whose roster no longer contains an OWNER is shown an explicit host-left state; an OWNER without a GUEST is shown as waiting for an opponent. If the local participant is absent from the roster, the UI reports rejoining rather than treating the room as ready. No client automatically assumes OWNER authority when the OWNER leaves. A new OWNER must be assigned by the host and delivered through the normal host identity and roster events before a multiplayer session can be created.
