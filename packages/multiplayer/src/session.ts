@@ -159,7 +159,14 @@ export function createAuthoritativeSession<TState, TAction>(
     }
     const lastSequence = lastSequenceBySender.get(message.senderId) ?? -1;
     const isRecoveryResponse = message.type === SNAPSHOT_MESSAGE && awaitingSnapshot;
-    if (message.type !== SNAPSHOT_REQUEST_MESSAGE && !isRecoveryResponse && message.sequence <= lastSequence) return;
+    if (message.type !== SNAPSHOT_REQUEST_MESSAGE && !isRecoveryResponse && message.sequence <= lastSequence) {
+      options.onDiagnostic?.({
+        code: 'session.message_rejected',
+        level: 'warning',
+        details: { reason: 'stale_sequence', messageType: message.type },
+      });
+      return;
+    }
     if (message.type === SNAPSHOT_REQUEST_MESSAGE) {
       if (snapshot.ownerId !== options.localPlayerId || !isRecord(message.payload) ||
         !Number.isSafeInteger(message.payload.knownRevision) ||
@@ -183,7 +190,7 @@ export function createAuthoritativeSession<TState, TAction>(
       return;
     }
     const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId, options.isState);
-    if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) {
+    if (!next || next.revision < snapshot.revision || (!awaitingSnapshot && next.revision <= snapshot.revision)) {
       options.onDiagnostic?.({ code: 'session.snapshot_rejected', level: 'warning', details: { reason: next ? 'stale_revision' : 'invalid_payload' } });
       return;
     }

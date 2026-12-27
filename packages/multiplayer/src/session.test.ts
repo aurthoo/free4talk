@@ -115,7 +115,7 @@ describe('authoritative multiplayer session', () => {
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     const guest = createAuthoritativeSession<State, Action>({
-      initialSnapshot: makeSnapshot('owner', 7),
+      initialSnapshot: makeSnapshot('owner', 3),
       localPlayerId: 'guest', transport: guestHarness.transport,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
@@ -124,7 +124,7 @@ describe('authoritative multiplayer session', () => {
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     const request = guestHarness.sendReliable.mock.calls[0]?.[0];
-    expect(request).toMatchObject({ type: 'SESSION_SNAPSHOT_REQUEST', payload: { knownRevision: 7 } });
+    expect(request).toMatchObject({ type: 'SESSION_SNAPSHOT_REQUEST', payload: { knownRevision: 3 } });
 
     ownerHarness.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 7 }, 'guest'));
     const response = ownerHarness.sendReliable.mock.calls[0]?.[0];
@@ -150,7 +150,12 @@ describe('authoritative multiplayer session', () => {
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'), sequence: 2 });
-    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 2 } });
+    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
+    expect(guest.isSynchronizing()).toBe(true);
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 4 } }, 'owner'), sequence: 3 });
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 4 } });
+    expect(guest.isSynchronizing()).toBe(false);
+    guest.dispose();
   });
 
 
@@ -321,5 +326,68 @@ describe('authoritative multiplayer session', () => {
     h.emit(makeEnvelope('SESSION_ACTION', { amount: 1 }));
     expect(listener).not.toHaveBeenCalled();
     expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+  });
+
+  it('ignores and diagnoses duplicate and out-of-order actions from the same peer', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'),
+      localPlayerId: 'owner',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    const first = { ...makeEnvelope('SESSION_ACTION', { amount: 2 }, 'guest'), sequence: 4 };
+    h.emit(first);
+    h.emit(first);
+    h.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 100 }, 'guest'), sequence: 3 });
+    h.emit({ ...makeEnvelope('SESSION_ACTION', { amount: 3 }, 'guest'), sequence: 5 });
+
+    expect(owner.getSnapshot().state.count).toBe(5);
+    expect(owner.getSnapshot().revision).toBe(2);
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'session.message_rejected',
+      level: 'warning',
+      details: { reason: 'stale_sequence', messageType: 'SESSION_ACTION' },
+    });
+    owner.dispose();
+  });
+
+  it('keeps the recovered snapshot baseline when delayed duplicate or older snapshots arrive', () => {
+    const h = createTransport();
+    const guest = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner', 2),
+      localPlayerId: 'guest',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+
+    expect(guest.requestSnapshot()).toBe(true);
+    const recovered = {
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 5), state: { count: 8 } }, 'owner'),
+      sequence: 10,
+    };
+    h.emit(recovered);
+    h.emit(recovered);
+    h.emit({
+      ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 7 } }, 'owner'),
+      sequence: 9,
+    });
+
+    expect(guest.isSynchronized()).toBe(true);
+    expect(guest.getSnapshot()).toEqual({
+      ...makeSnapshot('owner', 5),
+      state: { count: 8 },
+    });
+    guest.dispose();
   });
 });
