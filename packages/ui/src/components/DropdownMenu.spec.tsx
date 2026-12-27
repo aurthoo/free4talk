@@ -25,6 +25,19 @@ describe('shared dropdown menu', () => {
     expect(markup).toContain('f4t-dropdown-menu__item--destructive');
   });
 
+  it('connects the trigger to the rendered menu and handles an empty action list', () => {
+    const markup = renderToString(createElement(DropdownMenu, {
+      label: 'Empty actions',
+      open: true,
+      items: [],
+    }));
+    const triggerId = markup.match(/aria-controls="([^"]+)"/)?.[1];
+
+    expect(triggerId).toBeTruthy();
+    expect(markup).toContain(`id="${triggerId}"`);
+    expect(markup).toContain('role="menu"');
+  });
+
   it('keeps the menu closed by default and supports disabled actions', () => {
     const markup = renderToString(createElement(DropdownMenu, {
       label: 'More',
