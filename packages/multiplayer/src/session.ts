@@ -61,6 +61,7 @@ export function createAuthoritativeSession<TState, TAction>(
   let outgoingSequence = 0;
   let hasReceivedOwnerSnapshot = snapshot.ownerId === options.localPlayerId;
   let awaitingSnapshot = false;
+  let disposed = false;
   let snapshotRequestAttempts = 0;
   let snapshotRequestTimer: ReturnType<typeof setTimeout> | null = null;
   const snapshotRequestTimeoutMs = Math.max(250, options.snapshotRequestTimeoutMs ?? 3_000);
@@ -127,7 +128,7 @@ export function createAuthoritativeSession<TState, TAction>(
   };
 
   const applyAction = (action: TAction, senderId: PlayerId): boolean => {
-    if (snapshot.ownerId !== options.localPlayerId) return false;
+    if (disposed || snapshot.ownerId !== options.localPlayerId) return false;
     if (!options.validateAction(snapshot.state, action, senderId)) return false;
     const next: SessionSnapshot<TState> = {
       sessionId: snapshot.sessionId,
@@ -141,6 +142,7 @@ export function createAuthoritativeSession<TState, TAction>(
   };
 
   const unsubscribe = options.transport.subscribe((message) => {
+    if (disposed) return;
     if (message.sessionId !== snapshot.sessionId) return;
     if (!message.messageId.trim() || !message.senderId.trim() ||
       !Number.isSafeInteger(message.sequence) || message.sequence < 0) return;
@@ -182,6 +184,7 @@ export function createAuthoritativeSession<TState, TAction>(
       return snapshot;
     },
     requestSnapshot() {
+      if (disposed) return false;
       if (snapshot.ownerId === options.localPlayerId) {
         hasReceivedOwnerSnapshot = true;
         return true;
@@ -207,7 +210,7 @@ export function createAuthoritativeSession<TState, TAction>(
       return awaitingSnapshot;
     },
     dispatch(action: TAction) {
-      if (!options.isAction(action)) return;
+      if (disposed || !options.isAction(action)) return;
       if (snapshot.ownerId === options.localPlayerId) {
         applyAction(action, options.localPlayerId);
         return;
@@ -223,6 +226,8 @@ export function createAuthoritativeSession<TState, TAction>(
       return () => synchronizationListeners.delete(listener);
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       unsubscribe();
       clearSnapshotRequestTimer();
       awaitingSnapshot = false;
