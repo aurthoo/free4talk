@@ -1,0 +1,53 @@
+name: Deploy apps to Cloudflare Pages
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/cloudflare-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: game-collection
+            pages_project: free4talk-game-collection
+          - app: tic-tac-toe
+            pages_project: free4talk-tic-tac-toe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+      - name: Build app
+        run: bunx nx run ${{ matrix.app }}:build
+        env:
+          VITE_APP_BASE_PATH: /
+          VITE_TIC_TAC_TOE_APP_URL: ${{ vars.TIC_TAC_TOE_PUBLIC_URL || 'https://free4talk-tic-tac-toe.pages.dev/' }}
+      - name: Deploy app to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: pages deploy apps/${{ matrix.app }}/dist --project-name=${{ matrix.pages_project }} --branch=develop
