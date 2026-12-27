@@ -149,16 +149,21 @@ export function useFree4TalkTicTacToeSession(
       const sendRequest = () => bridge.sendTcpMessage(owner.id, request);
       unsubscribeBootstrap = bridge.subscribe((event) => {
         if (event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
-        const response = parseTicTacToeBootstrapResponse(
-          event.data,
-          requestId,
-          owner.id,
-          guest.id,
-        );
-        if (!response) return;
-        if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
-        bootstrapTimer = null;
-        createSession(response.sessionId);
+        if (isRecord(event.data) && event.data.kind === TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND) {
+          const response = parseTicTacToeBootstrapResponse(
+            event.data,
+            requestId,
+            owner.id,
+            guest.id,
+          );
+          if (!response) {
+            diagnosticReporter.report({ code: 'session.message_rejected', level: 'warning', details: { reason: 'invalid_bootstrap_response' } });
+            return;
+          }
+          if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
+          bootstrapTimer = null;
+          createSession(response.sessionId);
+        }
       });
       sendRequest();
       let attempts = 1;
