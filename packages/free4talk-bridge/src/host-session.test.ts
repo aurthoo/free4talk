@@ -324,4 +324,58 @@ describe('Free4talk host session', () => {
     session.disconnect();
     expect(harness.bridge.disconnect).toHaveBeenCalledOnce();
   });
+
+  it('invalidates the departed GUEST and authorizes only the replacement after a fresh roster', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'owner-1', role: 'OWNER' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-old', role: 'GUEST' },
+    ]));
+
+    const active = session.getSnapshot();
+    expect(getFree4TalkGameAssignment(active)?.guest.id).toBe('guest-old');
+
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).toBeNull();
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('waiting-for-opponent');
+
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-new', role: 'GUEST' },
+    ]));
+    const replacement = getFree4TalkGameAssignment(session.getSnapshot());
+    expect(replacement?.guest).toEqual({ id: 'guest-new', role: 'GUEST' });
+    expect(replacement?.guest.id).not.toBe(active.participants[1]?.id);
+  });
+
+  it('keeps a returning participant unauthorized until ME and roster agree again', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).not.toBeNull();
+
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).toBeNull();
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('rejoining');
+
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())?.local.id).toBe('guest-1');
+  });
 });
