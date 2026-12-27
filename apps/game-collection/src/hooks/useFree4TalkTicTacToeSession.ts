@@ -8,11 +8,11 @@ import {
 } from '@free4talk/multiplayer';
 import {
   createTicTacToeMultiplayerState,
-  isTicTacToeMoveAction,
+  isTicTacToeMultiplayerAction,
   isTicTacToeMultiplayerState,
   reduceTicTacToeMultiplayerState,
   validateTicTacToeMove,
-  type TicTacToeMoveAction,
+  type TicTacToeMultiplayerAction,
   type TicTacToeMultiplayerState,
 } from '@free4talk/tic-tac-toe/multiplayer';
 
@@ -24,7 +24,7 @@ type Bridge = {
 
 interface SessionView {
   readonly snapshot: SessionSnapshot<TicTacToeMultiplayerState>;
-  readonly session: MultiplayerSession<TicTacToeMultiplayerState, TicTacToeMoveAction>;
+  readonly session: MultiplayerSession<TicTacToeMultiplayerState, TicTacToeMultiplayerAction>;
 }
 
 export function useFree4TalkTicTacToeSession(
@@ -71,7 +71,7 @@ export function useFree4TalkTicTacToeSession(
       initialSnapshot,
       localPlayerId: host.me.id,
       transport,
-      isAction: isTicTacToeMoveAction,
+      isAction: isTicTacToeMultiplayerAction,
       isState: isTicTacToeMultiplayerState,
       validateAction: validateTicTacToeMove,
       reduce: reduceTicTacToeMultiplayerState,
@@ -90,7 +90,7 @@ export function useFree4TalkTicTacToeSession(
     };
   }, [bridge, host.ready, host.me?.id, participantKey]);
 
-  const dispatch = useCallback((action: TicTacToeMoveAction) => {
+  const dispatch = useCallback((action: TicTacToeMultiplayerAction) => {
     view?.session.dispatch(action);
   }, [view?.session]);
 
