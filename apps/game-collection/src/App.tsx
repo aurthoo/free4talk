@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useFree4TalkHostSession } from './hooks/useFree4TalkHostSession';
+import { getFree4TalkRoomStatus } from '@free4talk/free4talk-bridge';
 import { useFree4TalkTicTacToeSession } from './hooks/useFree4TalkTicTacToeSession';
 import { gameCatalog } from '@free4talk/game-registry';
 import { Button, Panel, StatusBadge } from '@free4talk/ui';
@@ -15,13 +16,18 @@ export function App() {
   const localMark = multiplayer.snapshot
     ? multiplayer.snapshot.state.players.X === host.me?.id ? 'X' : 'O'
     : null;
-  const hostStatus = !host.connected
+  const roomStatus = getFree4TalkRoomStatus(host);
+  const hostStatus = roomStatus === 'standalone'
     ? 'Standalone preview'
-    : !host.ready
+    : roomStatus === 'connecting'
       ? 'Connecting to Free4Talk'
-      : multiplayer.isReady
-        ? 'Multiplayer ready'
-        : multiplayer.snapshot ? 'Synchronizing game' : 'Waiting for opponent';
+      : roomStatus === 'rejoining'
+        ? 'Rejoining room'
+        : roomStatus === 'owner-left'
+          ? 'Host left'
+          : roomStatus === 'waiting-for-opponent'
+            ? 'Waiting for opponent'
+            : multiplayer.isReady ? 'Multiplayer ready' : 'Synchronizing game';
   const canPlay = !host.connected || multiplayer.isReady;
 
   const play = (index: number) => {
@@ -90,9 +96,15 @@ export function App() {
           </div>
           <div className="game-footer">
             <strong className="turn-status" aria-live="polite">
-              {host.connected && host.ready && !multiplayer.isReady
-                ? multiplayer.isSynchronizing ? 'Synchronizing game state…' : multiplayer.snapshot ? 'Could not synchronize. Retry to reconnect.' : 'Waiting for a second player'
-                : turnLabel}
+              {roomStatus === 'owner-left'
+                ? 'The host left. Waiting for a new game host.'
+                : roomStatus === 'rejoining'
+                  ? 'Rejoining the room…'
+                  : roomStatus === 'waiting-for-opponent'
+                    ? 'Waiting for another player to join.'
+                    : host.connected && host.ready && !multiplayer.isReady
+                      ? multiplayer.isSynchronizing ? 'Synchronizing game state…' : multiplayer.snapshot ? 'Could not synchronize. Retry to reconnect.' : 'Waiting for a second player'
+                      : turnLabel}
             </strong>
             {multiplayer.isReady && state.status !== 'playing' ? (
               rematch?.status === 'pending' ? (
