@@ -238,6 +238,32 @@ describe('authoritative multiplayer session', () => {
     expect(owner.getSnapshot().state.count).toBe(2);
   });
 
+  it('ignores already-queued transport callbacks after disposal', () => {
+    const h = createTransport();
+    const session = createAuthoritativeSession<State, Action>({
+      initialSnapshot: makeSnapshot('owner'),
+      localPlayerId: 'owner',
+      transport: h.transport,
+      isAction,
+      isState,
+      validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+    });
+    const listener = vi.fn();
+    session.subscribe(listener);
+    const queuedCallback = h.captureHandler();
+    session.dispose();
+
+    queuedCallback?.(makeEnvelope('SESSION_ACTION', { amount: 5 }, 'guest'));
+    session.dispatch({ amount: 3 });
+
+    expect(session.getSnapshot()).toEqual(makeSnapshot('owner'));
+    expect(h.sendReliable).not.toHaveBeenCalled();
+    expect(session.requestSnapshot()).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+    session.dispose();
+  });
+
   it('cleans up transport and state listeners on dispose', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
