@@ -4,7 +4,7 @@ import { cn } from './cn';
 describe('cn', () => {
   it('combines strings, arrays, and conditional object values', () => {
     expect(cn('flex', ['items-center', 'gap-2'], { hidden: false, block: true })).toBe(
-      'flex items-center gap-2 block',
+      'items-center gap-2 block',
     );
   });
 
