@@ -26,7 +26,8 @@ export interface MultiplayerDiagnostic {
   readonly details?: Readonly<Record<string, string | number | boolean>>;
 }
 
-export type MultiplayerDiagnosticSink = (event: MultiplayerDiagnostic) => void;
+export type MultiplayerDiagnosticInput = Omit<MultiplayerDiagnostic, 'id' | 'at'> & { readonly at?: number };
+export type MultiplayerDiagnosticSink = (event: MultiplayerDiagnosticInput) => void;
 
 export interface MultiplayerDiagnosticReporter {
   readonly report: MultiplayerDiagnosticSink;
@@ -71,7 +72,7 @@ export function createMultiplayerDiagnosticReporter(
   };
 
   return {
-    report(event) {
+    report(event: MultiplayerDiagnosticInput) {
       if (disposed) return;
       const next: MultiplayerDiagnostic = {
         id: ++sequence,
