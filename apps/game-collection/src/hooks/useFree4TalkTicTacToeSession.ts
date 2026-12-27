@@ -32,6 +32,7 @@ export function useFree4TalkTicTacToeSession(
   host: Free4TalkHostSessionSnapshot,
 ) {
   const [view, setView] = useState<SessionView | null>(null);
+  const [isSynchronizing, setIsSynchronizing] = useState(false);
   const cachedSnapshot = useRef<{ key: string; snapshot: SessionSnapshot<TicTacToeMultiplayerState> } | null>(null);
   const participantKey = useMemo(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
@@ -41,6 +42,7 @@ export function useFree4TalkTicTacToeSession(
   useEffect(() => {
     if (!host.ready || !host.me) {
       setView(null);
+      setIsSynchronizing(false);
       return;
     }
 
@@ -48,6 +50,7 @@ export function useFree4TalkTicTacToeSession(
     const guest = host.participants.find((participant) => participant.role === 'GUEST');
     if (!owner || !guest || owner.id === guest.id || host.participants.length !== 2) {
       setView(null);
+      setIsSynchronizing(false);
       return;
     }
 
@@ -77,6 +80,8 @@ export function useFree4TalkTicTacToeSession(
       reduce: reduceTicTacToeMultiplayerState,
     });
     setView({ snapshot: session.getSnapshot(), session });
+    setIsSynchronizing(session.isSynchronizing());
+    const unsubscribeSynchronization = session.subscribeSynchronization(setIsSynchronizing);
     const unsubscribe = session.subscribe((snapshot) => {
       cachedSnapshot.current = { key: participantKey, snapshot };
       setView((current) => current?.session === session ? { snapshot, session } : current);
@@ -86,6 +91,7 @@ export function useFree4TalkTicTacToeSession(
     return () => {
       cachedSnapshot.current = { key: participantKey, snapshot: session.getSnapshot() };
       unsubscribe();
+      unsubscribeSynchronization();
       session.dispose();
     };
   }, [bridge, host.ready, host.me?.id, participantKey]);
@@ -98,6 +104,6 @@ export function useFree4TalkTicTacToeSession(
     snapshot: view?.snapshot ?? null,
     dispatch,
     isReady: view !== null && view.session.isSynchronized(),
-    isSynchronizing: view?.session.isSynchronizing() ?? false,
+    isSynchronizing,
   };
 }
