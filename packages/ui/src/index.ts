@@ -53,3 +53,5 @@ export {
   type TabsTriggerProps,
   type TabsContentProps,
 } from './components/Tabs';
+
+export { Switch, type SwitchProps } from './components/Switch';
