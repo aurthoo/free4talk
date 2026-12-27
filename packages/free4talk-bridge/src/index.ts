@@ -126,3 +126,5 @@ export function createFree4TalkBridge(options: Free4TalkBridgeOptions) {
     },
   };
 }
+
+export * from './host-session';
