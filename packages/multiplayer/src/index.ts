@@ -33,6 +33,7 @@ export interface MultiplayerSession<TState, TAction> {
   dispatch(action: TAction): void;
   requestSnapshot(): boolean;
   isSynchronized(): boolean;
+  isSynchronizing(): boolean;
   subscribe(listener: (snapshot: SessionSnapshot<TState>) => void): () => void;
 }
 
