@@ -61,6 +61,27 @@ describe('Tic-Tac-Toe multiplayer rules', () => {
     expect(isTicTacToeMultiplayerState({ ...state, players: { X: 'owner', O: 'owner' } })).toBe(false);
     expect(isTicTacToeMultiplayerState({ ...state, game: { ...state.game, board: [null] } })).toBe(false);
     expect(isTicTacToeMultiplayerState({ ...state, rematch: { status: 'pending', requestedBy: null } })).toBe(false);
+    expect(isTicTacToeMultiplayerState({
+      ...state,
+      game: { ...state.game, board: ['X', null, null, null, null, null, null, null, null] },
+    })).toBe(false);
+    expect(isTicTacToeMultiplayerState({
+      ...state,
+      game: { ...state.game, board: ['X', null, null, null, null, null, null, null, null], nextPlayer: 'X' },
+    })).toBe(false);
+    expect(isTicTacToeMultiplayerState({
+      ...state,
+      game: { ...state.game, board: ['X', 'X', 'X', 'O', 'O', null, null, null, null], status: 'playing' },
+    })).toBe(false);
+    expect(isTicTacToeMultiplayerState({
+      ...state,
+      game: { ...state.game, board: ['X', 'X', 'X', 'O', 'O', null, null, null, null], status: 'won', winner: 'X' },
+      rematch: { status: 'pending', requestedBy: 'owner' },
+    })).toBe(true);
+    expect(isTicTacToeMultiplayerState({
+      ...state,
+      rematch: { status: 'pending', requestedBy: 'owner' },
+    })).toBe(false);
   });
 
   it('requires a terminal game and opponent consent for rematches', () => {
