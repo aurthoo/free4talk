@@ -41,6 +41,13 @@ function createInMemoryNetwork() {
       const [next] = queue.splice(index, 1);
       if (next) handlers.get(next.target)?.(next.message);
     },
+    duplicateAt(index: number) {
+      const [next] = queue.splice(index, 1);
+      if (!next) return;
+      const handler = handlers.get(next.target);
+      handler?.(next.message);
+      handler?.(next.message);
+    },
     flush() {
       while (queue.length > 0) this.deliverAt(0);
     },
@@ -119,6 +126,54 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
     }
   });
 
+  it('applies duplicate rematch request and acceptance deliveries only once', () => {
+    const network = createInMemoryNetwork();
+    const snapshot: SessionSnapshot<TicTacToeMultiplayerState> = {
+      sessionId: 'tic-tac-toe-rematch-duplicates',
+      revision: 0,
+      ownerId: 'owner',
+      state: createTicTacToeMultiplayerState('owner', 'guest'),
+    };
+    const owner = createSession('owner', network.createTransport('owner'), snapshot);
+    const guest = createSession('guest', network.createTransport('guest'), snapshot);
+
+    try {
+      owner.dispatch({ type: 'MOVE', index: 0 });
+      network.flush();
+      guest.dispatch({ type: 'MOVE', index: 3 });
+      network.flush();
+      owner.dispatch({ type: 'MOVE', index: 1 });
+      network.flush();
+      guest.dispatch({ type: 'MOVE', index: 4 });
+      network.flush();
+      owner.dispatch({ type: 'MOVE', index: 2 });
+      network.flush();
+
+      owner.dispatch({ type: 'REMATCH_REQUEST' });
+      network.duplicateAt(0);
+      const pending = owner.getSnapshot();
+      expect(guest.getSnapshot()).toEqual(pending);
+      expect(guest.getSnapshot().state.rematch).toEqual({
+        status: 'pending',
+        requestedBy: 'owner',
+      });
+
+      guest.dispatch({ type: 'REMATCH_ACCEPT' });
+      network.duplicateAt(0);
+      const accepted = owner.getSnapshot();
+      expect(accepted.revision).toBe(pending.revision + 1);
+      expect(accepted.state.round).toBe(2);
+      expect(accepted.state.rematch).toEqual({ status: 'none', requestedBy: null });
+
+      network.flush();
+      expect(guest.getSnapshot()).toEqual(accepted);
+      expect(owner.getSnapshot().revision).toBe(pending.revision + 1);
+    } finally {
+      owner.dispose();
+      guest.dispose();
+    }
+  });
+
   it('keeps guest state unchanged until the OWNER accepts and broadcasts its action', () => {
     const network = createInMemoryNetwork();
     const snapshot: SessionSnapshot<TicTacToeMultiplayerState> = {
@@ -186,6 +241,74 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
       expect(owner.getSnapshot().revision).toBe(3);
       expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
       expect(guest.getSnapshot().state.game.board).toEqual(['X', 'X', null, 'O', null, null, null, null, null]);
+    } finally {
+      owner.dispose();
+      guest.dispose();
+    }
+  });
+
+  it('recovers a pending rematch after the GUEST reconnects', () => {
+    const network = createInMemoryNetwork();
+    const initialSnapshot: SessionSnapshot<TicTacToeMultiplayerState> = {
+      sessionId: 'tic-tac-toe-rematch-recovery',
+      revision: 0,
+      ownerId: 'owner',
+      state: createTicTacToeMultiplayerState('owner', 'guest'),
+    };
+    const owner = createSession('owner', network.createTransport('owner'), initialSnapshot);
+    let guest = createSession('guest', network.createTransport('guest'), initialSnapshot);
+
+    try {
+      owner.dispatch({ type: 'MOVE', index: 0 });
+      network.flush();
+      guest.dispatch({ type: 'MOVE', index: 3 });
+      network.flush();
+      owner.dispatch({ type: 'MOVE', index: 1 });
+      network.flush();
+      guest.dispatch({ type: 'MOVE', index: 4 });
+      network.flush();
+      owner.dispatch({ type: 'MOVE', index: 2 });
+      network.flush();
+
+      const completed = owner.getSnapshot();
+      expect(completed.state.game.status).toBe('won');
+      expect(guest.getSnapshot()).toEqual(completed);
+
+      // The GUEST disconnects before the OWNER's rematch request is delivered.
+      guest.dispose();
+      owner.dispatch({ type: 'REMATCH_REQUEST' });
+      network.flush();
+
+      const pendingRematch = owner.getSnapshot();
+      expect(pendingRematch.state.rematch).toEqual({
+        status: 'pending',
+        requestedBy: 'owner',
+      });
+      expect(pendingRematch.revision).toBe(completed.revision + 1);
+
+      // A reconnect starts from the last state the GUEST actually received.
+      guest = createSession('guest', network.createTransport('guest'), completed);
+      expect(guest.getSnapshot().state.rematch.status).toBe('none');
+      expect(guest.isSynchronized()).toBe(false);
+
+      expect(guest.requestSnapshot()).toBe(true);
+      network.flush();
+
+      expect(guest.isSynchronized()).toBe(true);
+      expect(guest.getSnapshot()).toEqual(pendingRematch);
+
+      // Acceptance is sent only after recovery and remains OWNER-authoritative.
+      guest.dispatch({ type: 'REMATCH_ACCEPT' });
+      expect(guest.getSnapshot()).toEqual(pendingRematch);
+      network.flush();
+
+      const rematch = owner.getSnapshot();
+      expect(rematch.revision).toBe(pendingRematch.revision + 1);
+      expect(rematch.state.round).toBe(2);
+      expect(rematch.state.game.status).toBe('playing');
+      expect(rematch.state.game.board).toEqual(Array(9).fill(null));
+      expect(rematch.state.rematch).toEqual({ status: 'none', requestedBy: null });
+      expect(guest.getSnapshot()).toEqual(rematch);
     } finally {
       owner.dispose();
       guest.dispose();

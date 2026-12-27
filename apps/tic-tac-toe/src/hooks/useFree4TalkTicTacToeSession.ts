@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sendBootstrapMessage } from '../bootstrap-transport';
+import { createBootstrapLifecycle } from '../bootstrap-lifecycle';
 import { getFree4TalkGameAssignment, type Free4TalkHostEvent, type Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
 import {
   createAuthoritativeSession,
@@ -75,7 +76,7 @@ export function useFree4TalkTicTacToeSession(
 
     const participants = [owner.id, guest.id] as const;
     const isOwner = local.id === owner.id;
-    let active = true;
+    const lifecycle = createBootstrapLifecycle();
     let createdSession: ReturnType<typeof createAuthoritativeSession<TicTacToeMultiplayerState, TicTacToeMultiplayerAction>> | null = null;
     let unsubscribeSession: (() => void) | null = null;
     let unsubscribeSynchronization: (() => void) | null = null;
@@ -83,7 +84,7 @@ export function useFree4TalkTicTacToeSession(
     let bootstrapTimer: number | null = null;
 
     const createSession = (sessionId: string) => {
-      if (!active || createdSession) return;
+      if (!lifecycle.isActive() || createdSession) return;
       const transport = createFree4TalkTransport({
         bridge,
         localPlayerId: local.id,
@@ -123,7 +124,7 @@ export function useFree4TalkTicTacToeSession(
       unsubscribeBootstrap = bridge.subscribe((event) => {
         // A callback already queued by the host bridge may run after cleanup.
         // Never answer bootstrap requests for a room generation that is no longer active.
-        if (!active || event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
+        if (!lifecycle.isActive() || event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
         const request = event.data;
         if (
           request.kind !== TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND ||
@@ -167,7 +168,7 @@ export function useFree4TalkTicTacToeSession(
       unsubscribeBootstrap = bridge.subscribe((event) => {
         // Unsubscription cannot cancel callbacks already queued by the host bridge.
         // The active guard prevents delayed responses from reviving a departed room.
-        if (!active || event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
+        if (!lifecycle.isActive() || event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
         if (isRecord(event.data) && event.data.kind === TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND) {
           const response = parseTicTacToeBootstrapResponse(
             event.data,
@@ -187,7 +188,7 @@ export function useFree4TalkTicTacToeSession(
       sendRequest();
       let attempts = 1;
       bootstrapTimer = window.setInterval(() => {
-        if (!active || createdSession) {
+        if (!lifecycle.isActive() || createdSession) {
           if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
           bootstrapTimer = null;
           return;
@@ -206,7 +207,7 @@ export function useFree4TalkTicTacToeSession(
     }
 
     return () => {
-      active = false;
+      lifecycle.deactivate();
       if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
       setIsBootstrapping(false);
       unsubscribeBootstrap?.();
