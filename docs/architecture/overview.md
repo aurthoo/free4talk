@@ -7,11 +7,12 @@
 - `packages/free4talk-bridge`: iframe host boundary and lifecycle.
 - `packages/multiplayer`: transport-neutral session contracts, validated host transport adapter, and OWNER-authoritative session coordinator.
 - `packages/game-registry`: catalogue metadata.
+- `packages/ui`: shared, composable UI primitives and design tokens for all apps and games.
 - `packages/games/*`: independently testable game rules and game-specific code.
 
 ## Dependency direction
 
-Games may depend on `game-sdk` and narrowly scoped shared packages. They must not depend on the app shell or access `window.parent` directly. The app shell composes game UI, registry and host integration.
+Games may depend on `game-sdk` and narrowly scoped shared packages. They must not depend on the app shell or access `window.parent` directly. The app shell composes game UI, registry and host integration. Shared visual primitives are imported from `@free4talk/ui`; game-specific UI remains inside its game package.
 
 ## Rendering
 
