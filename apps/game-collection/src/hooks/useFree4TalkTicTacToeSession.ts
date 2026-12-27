@@ -14,7 +14,7 @@ import {
   validateTicTacToeMove,
   type TicTacToeMoveAction,
   type TicTacToeMultiplayerState,
-} from '@free4talk/tic-tac-toe';
+} from '@free4talk/tic-tac-toe/multiplayer';
 
 type Bridge = {
   sendTcpMessage: (to: string | readonly string[], data: unknown) => boolean;
