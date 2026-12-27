@@ -1,25 +1,46 @@
 import { useState } from 'react';
 import { useFree4TalkHostSession } from './hooks/useFree4TalkHostSession';
+import { useFree4TalkTicTacToeSession } from './hooks/useFree4TalkTicTacToeSession';
 import { gameCatalog } from '@free4talk/game-registry';
 import { Button, Panel, StatusBadge } from '@free4talk/ui';
 import { useDeviceCapabilities } from '@free4talk/device-capabilities';
 import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
 
 export function App() {
-  const [state, setState] = useState<TicTacToeState>(() => createInitialState());
+  const [soloState, setSoloState] = useState<TicTacToeState>(() => createInitialState());
   const device = useDeviceCapabilities();
-  const host = useFree4TalkHostSession();
-  const hostStatus = host.ready
-    ? 'Connected to Free4Talk'
-    : host.connected
+  const { bridge, snapshot: host } = useFree4TalkHostSession();
+  const multiplayer = useFree4TalkTicTacToeSession(bridge, host);
+  const state = multiplayer.snapshot?.state.game ?? soloState;
+  const localMark = multiplayer.snapshot
+    ? multiplayer.snapshot.state.players.X === host.me?.id ? 'X' : 'O'
+    : null;
+  const hostStatus = !host.connected
+    ? 'Standalone preview'
+    : !host.ready
       ? 'Connecting to Free4Talk'
-      : 'Standalone preview';
+      : multiplayer.isReady
+        ? 'Multiplayer ready'
+        : 'Waiting for opponent';
+  const canPlay = !host.connected || multiplayer.isReady;
 
   const play = (index: number) => {
-    setState((current) => playMove(current, index));
+    if (!canPlay) return;
+    if (multiplayer.isReady) multiplayer.dispatch({ type: 'MOVE', index });
+    else setSoloState((current) => playMove(current, index));
     if (device.vibration) device.vibrate(8);
   };
-  const reset = () => setState(createInitialState());
+  const reset = () => {
+    if (!multiplayer.isReady) setSoloState(createInitialState());
+  };
+
+  const turnLabel = state.status === 'won'
+    ? `${state.winner} wins`
+    : state.status === 'draw'
+      ? 'It is a draw'
+      : multiplayer.isReady && localMark
+        ? state.nextPlayer === localMark ? `Your turn · ${localMark}` : `Opponent’s turn · ${state.nextPlayer}`
+        : `${state.nextPlayer}’s turn`;
 
   return (
     <main className="shell">
@@ -32,7 +53,7 @@ export function App() {
             <p className="muted intro">Small games. Shared moments. One room.</p>
           </div>
         </div>
-        <StatusBadge tone={host.ready ? 'positive' : 'neutral'} role="status">
+        <StatusBadge tone={multiplayer.isReady ? 'positive' : 'neutral'} role="status">
           <span className="status-dot" aria-hidden="true" />
           {hostStatus}
         </StatusBadge>
@@ -55,7 +76,7 @@ export function App() {
                 key={index}
                 type="button"
                 aria-label={`Cell ${index + 1}${cell ? `: ${cell}` : ': empty'}`}
-                disabled={Boolean(cell) || state.status !== 'playing'}
+                disabled={!canPlay || Boolean(cell) || state.status !== 'playing'}
                 onClick={() => play(index)}
               >
                 {cell ?? <span className="cell-hint" aria-hidden="true">{index + 1}</span>}
@@ -64,9 +85,9 @@ export function App() {
           </div>
           <div className="game-footer">
             <strong className="turn-status" aria-live="polite">
-              {state.status === 'won' ? `${state.winner} wins` : state.status === 'draw' ? 'It is a draw' : `${state.nextPlayer}’s turn`}
+              {host.connected && host.ready && !multiplayer.isReady ? 'Waiting for a second player' : turnLabel}
             </strong>
-            <Button variant="secondary" onClick={reset}>New game</Button>
+            <Button variant="secondary" onClick={reset} disabled={multiplayer.isReady}>New game</Button>
           </div>
         </Panel>
 
