@@ -175,7 +175,7 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
       // Queue order: delayed guest action, delayed OWNER broadcast, recovery request.
       network.deliverAt(2);
       // The OWNER responds with its latest authoritative snapshot.
-      network.deliverAt(1);
+      network.deliverAt(2);
       expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
       expect(guest.isSynchronized()).toBe(true);
 
