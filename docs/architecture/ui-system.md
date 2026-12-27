@@ -31,3 +31,6 @@ When the lockfile can be regenerated, add Tailwind to the workspace toolchain, s
 
 
 The shared `Alert` is a composable status-message surface. Use `AlertTitle` and `AlertDescription` for structured content; variants are `default`, `info`, `success`, `warning`, and `destructive`. Non-destructive variants default to `role="status"`; destructive messages default to `role="alert"` for assertive announcement. Override `role` when the urgency differs, and avoid repeatedly mounting or updating alerts for rapidly changing non-critical state.
+
+
+The compound `Tabs` API consists of `Tabs`, `TabsList`, `TabsTrigger`, and `TabsContent`. Provide a stable `defaultValue` for uncontrolled usage, or pass `value` and `onValueChange` for controlled usage. Triggers and panels are connected with generated IDs and ARIA relationships. Arrow keys move between enabled tabs and activate them; Home/End move to the first/last enabled tab. Horizontal tabs use Left/Right, while vertical tabs use Up/Down. Keep tab labels concise and panel content focused. Inactive panels remain mounted but are hidden.
