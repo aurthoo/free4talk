@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getFree4TalkGameAssignment, type Free4TalkHostEvent, type Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
+import {
+  createAuthoritativeSession,
+  createFree4TalkTransport,
+  createTicTacToeBootstrapRequest,
+  createTicTacToeRoomSessionId,
+  parseTicTacToeBootstrapResponse,
+  TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
+  type MultiplayerSession,
+  type SessionSnapshot,
+  createMultiplayerDiagnosticReporter,
+  type MultiplayerDiagnostic,
+} from '@free4talk/multiplayer';
+import {
+  createTicTacToeMultiplayerState,
+  isTicTacToeMultiplayerAction,
+  isTicTacToeMultiplayerState,
+  reduceTicTacToeMultiplayerState,
+  validateTicTacToeMove,
+  type TicTacToeMultiplayerAction,
+  type TicTacToeMultiplayerState,
+} from '@free4talk/tic-tac-toe/multiplayer';
+
+type Bridge = {
+  sendTcpMessage: (to: string | readonly string[], data: unknown) => boolean;
+  sendUdpMessage: (to: string | readonly string[], data: unknown) => boolean;
+  subscribe: (handler: (event: Free4TalkHostEvent) => void) => () => void;
+};
+
+interface SessionView {
+  readonly snapshot: SessionSnapshot<TicTacToeMultiplayerState>;
+  readonly session: MultiplayerSession<TicTacToeMultiplayerState, TicTacToeMultiplayerAction>;
+  readonly assignmentKey: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function useFree4TalkTicTacToeSession(
+  bridge: Bridge,
+  host: Free4TalkHostSessionSnapshot,
+) {
+  const [view, setView] = useState<SessionView | null>(null);
+  const [isSynchronizing, setIsSynchronizing] = useState(false);
+  const [isBootstrapping, setIsBootstrapping] = useState(false);
+  const diagnosticReporter = useMemo(() => createMultiplayerDiagnosticReporter(), []);
+  const [diagnostics, setDiagnostics] = useState<readonly MultiplayerDiagnostic[]>([]);
+
+  useEffect(() => diagnosticReporter.subscribe(setDiagnostics), [diagnosticReporter]);
+  const participantKey = useMemo(
+    () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
+    [host.participants],
+  );
+  const assignment = useMemo(
+    () => getFree4TalkGameAssignment(host),
+    [host.connected, host.ready, host.me?.id, host.me?.role, participantKey],
+  );
+  const assignmentKey = `${host.connected}:${host.ready}:${host.me?.id ?? ''}:${host.me?.role ?? ''}:${participantKey}`;
+
+  useEffect(() => {
+    setView(null);
+    setIsSynchronizing(false);
+    setIsBootstrapping(false);
+    const assignment = getFree4TalkGameAssignment(host);
+    if (!assignment) {
+      if (host.connected && host.ready) diagnosticReporter.report({ code: 'room.assignment_invalid', level: 'warning', details: { participantCount: host.participants.length } });
+      if (host.connected && host.ready && host.participants.length === 1) diagnosticReporter.report({ code: 'room.owner_left', level: 'warning' });
+      return;
+    }
+
+    const { owner, guest, local } = assignment;
+
+    const participants = [owner.id, guest.id] as const;
+    const isOwner = local.id === owner.id;
+    let active = true;
+    let createdSession: ReturnType<typeof createAuthoritativeSession<TicTacToeMultiplayerState, TicTacToeMultiplayerAction>> | null = null;
+    let unsubscribeSession: (() => void) | null = null;
+    let unsubscribeSynchronization: (() => void) | null = null;
+    let unsubscribeBootstrap: (() => void) | null = null;
+    let bootstrapTimer: number | null = null;
+
+    const createSession = (sessionId: string) => {
+      if (!active || createdSession) return;
+      const transport = createFree4TalkTransport({
+        bridge,
+        localPlayerId: local.id,
+        getRecipients: () => participants.filter((id) => id !== local.id),
+        onDiagnostic: diagnosticReporter.report,
+      });
+      const session = createAuthoritativeSession({
+        initialSnapshot: {
+          sessionId,
+          revision: 0,
+          ownerId: owner.id,
+          state: createTicTacToeMultiplayerState(owner.id, guest.id),
+        },
+        localPlayerId: local.id,
+        transport,
+        isAction: isTicTacToeMultiplayerAction,
+        isState: isTicTacToeMultiplayerState,
+        validateAction: validateTicTacToeMove,
+        reduce: reduceTicTacToeMultiplayerState,
+        onDiagnostic: diagnosticReporter.report,
+      });
+      createdSession = session;
+      setIsBootstrapping(false);
+      setView({ snapshot: session.getSnapshot(), session, assignmentKey });
+      setIsSynchronizing(session.isSynchronizing());
+      unsubscribeSynchronization = session.subscribeSynchronization(setIsSynchronizing);
+      unsubscribeSession = session.subscribe((snapshot) => {
+        setView((current) => current?.session === session ? { snapshot, session, assignmentKey } : current);
+      });
+      if (!isOwner) session.requestSnapshot();
+    };
+
+    if (isOwner) {
+      // The OWNER creates a fresh generation for every host lifecycle. Guests learn
+      // it through an authenticated, request/response handshake before joining.
+      const sessionId = createTicTacToeRoomSessionId(owner.id);
+      unsubscribeBootstrap = bridge.subscribe((event) => {
+        if (event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
+        const request = event.data;
+        if (
+          request.kind !== TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND ||
+          request.type !== 'REQUEST' ||
+          request.ownerId !== owner.id ||
+          request.guestId !== guest.id ||
+          typeof request.requestId !== 'string' ||
+          !request.requestId.trim()
+        ) return;
+        bridge.sendTcpMessage(guest.id, {
+          kind: TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
+          type: 'RESPONSE',
+          requestId: request.requestId,
+          ownerId: owner.id,
+          guestId: guest.id,
+          sessionId,
+        });
+      });
+      createSession(sessionId);
+    } else {
+      setIsBootstrapping(true);
+      // A nonce binds the response to this exact guest lifecycle, so delayed
+      // bootstrap messages from a previous room cannot initialize this session.
+      const requestId = createTicTacToeRoomSessionId('bootstrap-request');
+      const request = createTicTacToeBootstrapRequest(requestId, owner.id, guest.id);
+      const sendRequest = () => bridge.sendTcpMessage(owner.id, request);
+      unsubscribeBootstrap = bridge.subscribe((event) => {
+        if (event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
+        if (isRecord(event.data) && event.data.kind === TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND) {
+          const response = parseTicTacToeBootstrapResponse(
+            event.data,
+            requestId,
+            owner.id,
+            guest.id,
+          );
+          if (!response) {
+            diagnosticReporter.report({ code: 'session.message_rejected', level: 'warning', details: { reason: 'invalid_bootstrap_response' } });
+            return;
+          }
+          if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
+          bootstrapTimer = null;
+          createSession(response.sessionId);
+        }
+      });
+      sendRequest();
+      let attempts = 1;
+      bootstrapTimer = window.setInterval(() => {
+        if (!active || createdSession) {
+          if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
+          bootstrapTimer = null;
+          return;
+        }
+        if (attempts >= 10) {
+          if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
+          bootstrapTimer = null;
+          setIsBootstrapping(false);
+          diagnosticReporter.report({ code: 'room.bootstrap_timeout', level: 'error', details: { attempts } });
+          return;
+        }
+        attempts += 1;
+        diagnosticReporter.report({ code: 'room.bootstrap_retry', level: 'warning', details: { attempt: attempts } });
+        sendRequest();
+      }, 1_500);
+    }
+
+    return () => {
+      active = false;
+      if (bootstrapTimer !== null) window.clearInterval(bootstrapTimer);
+      setIsBootstrapping(false);
+      unsubscribeBootstrap?.();
+      unsubscribeSession?.();
+      unsubscribeSynchronization?.();
+      createdSession?.dispose();
+    };
+  }, [bridge, assignment, assignmentKey, diagnosticReporter, host.connected, host.ready, host.participants.length]);
+
+  // Hide an old session synchronously during render, before the replacement
+  // effect runs. This prevents one stale frame from exposing the old player's
+  // board or allowing actions after a roster/role transition.
+  const activeView = assignment && view?.assignmentKey === assignmentKey ? view : null;
+  const dispatch = useCallback((action: TicTacToeMultiplayerAction) => {
+    activeView?.session.dispatch(action);
+  }, [activeView?.session]);
+
+  return {
+    snapshot: activeView?.snapshot ?? null,
+    dispatch,
+    retrySynchronization: () => activeView?.session.requestSnapshot() ?? false,
+    isReady: activeView !== null && activeView.session.isSynchronized(),
+    isSynchronizing: activeView !== null && isSynchronizing,
+    isBootstrapping: assignment !== null && isBootstrapping,
+    diagnostics,
+    clearDiagnostics: diagnosticReporter.clear,
+  };
+}
