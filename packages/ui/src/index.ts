@@ -4,6 +4,15 @@ export { StatusBadge, type StatusBadgeProps } from './primitives/StatusBadge';
 export { Input, type InputProps, type InputSize } from './components/Input';
 export { Textarea, type TextareaProps } from './components/Textarea';
 export {
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  type FieldProps,
+  type FieldLabelProps,
+  type FieldErrorProps,
+} from './components/Field';
+export {
   Card,
   CardHeader,
   CardTitle,
