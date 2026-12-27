@@ -98,5 +98,6 @@ export function useFree4TalkTicTacToeSession(
     snapshot: view?.snapshot ?? null,
     dispatch,
     isReady: view !== null && view.session.isSynchronized(),
+    isSynchronizing: view?.session.isSynchronizing() ?? false,
   };
 }
