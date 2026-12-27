@@ -28,11 +28,11 @@ function useTabsContext(componentName: string) {
 }
 
 export interface TabsProps extends HTMLAttributes<HTMLDivElement> {
-  defaultValue: string;
+  defaultValue?: string;
   value?: string;
   onValueChange?: (value: string) => void;
   orientation?: TabsOrientation;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function Tabs({
@@ -46,8 +46,8 @@ export function Tabs({
   ...props
 }: TabsProps) {
   const generatedId = useId();
-  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
-  const value = controlledValue ?? uncontrolledValue;
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? controlledValue ?? '');
+  const value = controlledValue !== undefined ? controlledValue : uncontrolledValue;
   const setValue = (nextValue: string) => {
     if (controlledValue === undefined) setUncontrolledValue(nextValue);
     onValueChange?.(nextValue);
