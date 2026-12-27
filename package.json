@@ -9,7 +9,7 @@
     "packages/games/*"
   ],
   "scripts": {
-    "dev": "nx run game-collection:dev",
+    "dev": "nx run tic-tac-toe:dev",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",

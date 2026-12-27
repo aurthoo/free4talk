@@ -2,17 +2,17 @@
 
 ## Monorepo boundaries
 
-- `apps/game-collection`: deployable Free4Talk App Store frontend.
+- `apps/<game-id>`: each independently deployable Free4Talk game frontend.
 - `packages/game-sdk`: shared renderer-neutral types and contracts.
 - `packages/free4talk-bridge`: iframe host boundary and lifecycle.
 - `packages/multiplayer`: transport-neutral session contracts, validated host transport adapter, and OWNER-authoritative session coordinator.
-- `packages/game-registry`: catalogue metadata.
+- `packages/game-registry`: optional typed game metadata, not a deployable app or runtime shell.
 - `packages/ui`: shared, composable UI primitives and design tokens for all apps and games.
 - `packages/games/*`: independently testable game rules and game-specific code.
 
 ## Dependency direction
 
-Games may depend on `game-sdk` and narrowly scoped shared packages. They must not depend on the app shell or access `window.parent` directly. The app shell composes game UI, registry and host integration. Shared visual primitives are imported from `@free4talk/ui`; game-specific UI remains inside its game package.
+Games may depend on `game-sdk` and narrowly scoped shared packages. They must not depend on another app or access `window.parent` directly. Each app composes its own game UI and host integration. Shared visual primitives are imported from `@free4talk/ui`; game-specific UI remains inside its app.
 
 ## Rendering
 

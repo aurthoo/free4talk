@@ -65,6 +65,7 @@ function makeSession(
       'count' in value && typeof value.count === 'number',
     validateAction: (_state, action) => action.amount > 0,
     reduce: (state, action) => ({ count: state.count + action.amount }),
+    isAuthorizedParticipant: () => true,
   });
 }
 

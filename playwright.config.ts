@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   reporter: 'list',
-  use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://127.0.0.1:4174', trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox-desktop', use: { ...devices['Desktop Firefox'] } },
@@ -14,12 +14,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'bun --cwd apps/game-collection run dev -- --host 127.0.0.1 --port 4173',
-      url: 'http://127.0.0.1:4173',
-      reuseExistingServer: !process.env.CI,
-    },
-    {
-      command: 'bun --cwd apps/tic-tac-toe run dev -- --host 127.0.0.1 --port 4174',
+      command: 'bun --cwd=apps/tic-tac-toe run dev -- --host 127.0.0.1 --port 4174',
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: !process.env.CI,
     },

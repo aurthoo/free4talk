@@ -9,6 +9,7 @@ import {
   createTicTacToeMultiplayerState,
   isTicTacToeMultiplayerAction,
   isTicTacToeMultiplayerState,
+  isTicTacToeParticipant,
   reduceTicTacToeMultiplayerState,
   validateTicTacToeMove,
   type TicTacToeMultiplayerAction,
@@ -74,6 +75,7 @@ function createSession(
     isState: isTicTacToeMultiplayerState,
     validateAction: validateTicTacToeMove,
     reduce: reduceTicTacToeMultiplayerState,
+    isAuthorizedParticipant: isTicTacToeParticipant,
   });
 }
 

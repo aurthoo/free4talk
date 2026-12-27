@@ -1,5 +1,5 @@
 import type { PlayerId } from '@free4talk/game-sdk';
-import { createInitialState, playMove, type TicTacToeState } from './index';
+import { createInitialState, hasWinningLine, playMove, type TicTacToeState } from './index';
 
 export interface TicTacToeMultiplayerState {
   readonly game: TicTacToeState;
@@ -58,18 +58,6 @@ export function isTicTacToeMultiplayerAction(value: unknown): value is TicTacToe
   );
 }
 
-const WIN_LINES = [
-  [0, 1, 2], [3, 4, 5], [6, 7, 8],
-  [0, 3, 6], [1, 4, 7], [2, 5, 8],
-  [0, 4, 8], [2, 4, 6],
-] as const;
-
-function hasWinningLine(board: readonly unknown[], mark: 'X' | 'O'): boolean {
-  return WIN_LINES.some(([a, b, c]) =>
-    board[a] === mark && board[b] === mark && board[c] === mark,
-  );
-}
-
 function isValidGameState(game: Record<string, unknown>): boolean {
   if (!Array.isArray(game.board) || game.board.length !== 9 ||
     !game.board.every((cell) => cell === null || cell === 'X' || cell === 'O') ||
@@ -117,7 +105,8 @@ export function isTicTacToeMultiplayerState(
   return true;
 }
 
-function isPlayer(state: TicTacToeMultiplayerState, senderId: PlayerId): boolean {
+/** True when the sender currently holds the X or O seat in this game state. */
+export function isTicTacToeParticipant(state: TicTacToeMultiplayerState, senderId: PlayerId): boolean {
   return state.players.X === senderId || state.players.O === senderId;
 }
 
@@ -126,7 +115,7 @@ export function validateTicTacToeMove(
   action: TicTacToeMultiplayerAction,
   senderId: PlayerId,
 ): boolean {
-  if (!isPlayer(state, senderId)) return false;
+  if (!isTicTacToeParticipant(state, senderId)) return false;
   switch (action.type) {
     case 'MOVE':
       return isTicTacToeMoveAction(action) &&
