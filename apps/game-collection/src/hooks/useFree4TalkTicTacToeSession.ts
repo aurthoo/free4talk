@@ -47,7 +47,10 @@ export function useFree4TalkTicTacToeSession(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
     [host.participants],
   );
-  const assignment = getFree4TalkGameAssignment(host);
+  const assignment = useMemo(
+    () => getFree4TalkGameAssignment(host),
+    [host.connected, host.ready, host.me?.id, host.me?.role, participantKey],
+  );
   const assignmentKey = `${host.connected}:${host.ready}:${host.me?.id ?? ''}:${host.me?.role ?? ''}:${participantKey}`;
 
   useEffect(() => {
@@ -173,7 +176,7 @@ export function useFree4TalkTicTacToeSession(
       unsubscribeSynchronization?.();
       createdSession?.dispose();
     };
-  }, [bridge, assignmentKey]);
+  }, [bridge, assignment, assignmentKey]);
 
   // Hide an old session synchronously during render, before the replacement
   // effect runs. This prevents one stale frame from exposing the old player's
