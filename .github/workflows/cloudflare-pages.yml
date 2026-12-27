@@ -29,8 +29,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - app: game-collection
-            pages_project: free4talk-game-collection
           - app: tic-tac-toe
             pages_project: free4talk-tic-tac-toe
     steps:
@@ -44,7 +42,6 @@ jobs:
         run: bunx nx run ${{ matrix.app }}:build
         env:
           VITE_APP_BASE_PATH: /
-          VITE_TIC_TAC_TOE_APP_URL: ${{ vars.TIC_TAC_TOE_PUBLIC_URL || 'https://free4talk-tic-tac-toe.pages.dev/' }}
       - name: Ensure Cloudflare Pages project exists
         run: |
           if bunx wrangler@4 pages project list | grep -Fq "$PAGES_PROJECT"; then

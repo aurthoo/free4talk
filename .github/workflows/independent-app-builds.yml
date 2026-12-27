@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [game-collection, tic-tac-toe]
+        app: [tic-tac-toe]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

@@ -24,9 +24,7 @@ Create `apps/<game-id>` with its own:
 - `public/` assets, icons and app metadata;
 - app-specific unit and browser tests.
 
-Create an app-specific `public/icon.svg` and export it as `public/icon.png` for
-the favicon. The icon should be recognizable from the app's name or game, not a
-copy of another app's generic logo.
+Create an app-specific `public/icon.svg` and export it as `public/icon.png` for the favicon. The icon should be recognizable from the app's name or game, not a copy of another app's generic logo.
 
 The app's Nx build output must be isolated at `apps/<game-id>/dist`. Keep app dependencies explicit in its own manifest. Import shared capabilities through workspace packages; never import source files from `apps/another-app`.
 
@@ -39,15 +37,11 @@ bunx nx run <game-id>:typecheck
 bunx nx run <game-id>:build
 ```
 
-Configure the hosting provider to publish only `apps/<game-id>/dist`. Give each app its own deployment project, URL, environment variables and release controls. A deployment of one game must not deploy the catalog or another game.
+Configure the hosting provider to publish only `apps/<game-id>/dist`. Give each app its own deployment project, URL, environment variables and release controls. A deployment of one game must not deploy another game.
 
 Nx may build shared package dependencies before the app build. That is dependency compilation, not a multi-app deployment.
 
-## 4. Register in the catalog (optional)
-
-Register metadata in `packages/game-registry` if the game should appear in `apps/game-collection`. The catalog must consume metadata or links, not import the game's application source or bundle its runtime. The game must remain independently buildable when the catalog is absent.
-
-## 5. Quality checklist
+## 4. Quality checklist
 
 - Test at 320px, 375px, tablet and desktop widths; test touch and keyboard.
 - Verify iframe origin/source checks, focus management and teardown.

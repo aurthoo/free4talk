@@ -32,7 +32,7 @@ bun run dev
 ## Workspace commands
 
 ```bash
-bun run dev                         # Default local app (currently game-collection)
+bun run dev                         # Run the default app (Tic-Tac-Toe)
 bun run build                       # Build all Nx projects with build targets
 bun run test                        # Test all Nx projects
 bun run lint                        # Lint all Nx projects
@@ -48,15 +48,13 @@ bunx nx graph                       # Inspect project dependencies
 
 ```text
 apps/
-  game-collection/                  # Optional discovery/catalog app; not a game runtime dependency
   tic-tac-toe/                      # Independently buildable/deployable game
-  chess/                            # Independently buildable/deployable game
 packages/
   ui/                               # Shared Tailwind + shadcn/ui-compatible design system
   game-sdk/                         # Renderer-neutral game contracts
   free4talk-bridge/                 # Host iframe lifecycle and protocol boundary
   multiplayer/                      # Transport-independent session primitives
-  game-registry/                    # Typed catalogue metadata
+  game-registry/                    # Optional typed game metadata
   games/
     tic-tac-toe/                     # Reusable rules/domain logic; not the deployable app
 docs/
@@ -66,7 +64,7 @@ docs/
   licensing/
 ```
 
-Only apps that actually exist in the repository should be treated as implemented; the tree above illustrates the intended layout.
+Only apps that actually exist in the repository should be treated as implemented. Each future game is added as its own app under `apps/<app-id>`.
 
 ## Application boundaries
 
@@ -75,7 +73,7 @@ Only apps that actually exist in the repository should be treated as implemented
 3. Every app builds to its own `apps/<app-id>/dist` output. Deploy that directory independently.
 4. Apps may depend on shared workspace packages, but must not import another app's source code.
 5. Game rules and reusable game-domain logic belong in `packages/games/<game-id>`; the playable UI and Free4Talk entry point belong in `apps/<game-id>`.
-6. The collection/catalog app is optional and must not be required to build, run or deploy an individual game.
+6. No central catalogue or collection app is required to build, run, test or deploy an individual game.
 7. Nx build dependencies may build shared packages, but deploying one app must not publish other apps.
 8. App-specific environment variables, host configuration, metadata and deployment workflows remain scoped to that app.
 
@@ -102,14 +100,13 @@ The official App Store protocol runs apps in an iframe and uses `window.postMess
 3. Give the app its own manifest, Nx project targets, Vite config, TypeScript config, entry point, assets and tests.
 4. Depend on shared packages through workspace dependencies; never import another app's source.
 5. Add tests for game rules, app behavior, responsive layout and host integration.
-6. Register catalogue metadata in `packages/game-registry` if the collection app is used.
-7. Record code and asset licences in `docs/licensing/THIRD_PARTY_NOTICES.md`.
+6. Record code and asset licences in `docs/licensing/THIRD_PARTY_NOTICES.md`.
 
 See [Game development guide](docs/game-development/adding-a-game.md).
 
 ## Deployment
 
-Build an app with `bunx nx run <app-id>:build`. Nx builds the app's required workspace dependencies, and the app's output is isolated at `apps/<app-id>/dist`. Current static frontends deploy independently to Cloudflare Pages; future server-side APIs and stateful services may deploy independently to Cloudflare Workers. Deploying one app must not publish or depend on the collection app or any other game.
+Build an app with `bunx nx run <app-id>:build`. Nx builds the app's required workspace dependencies, and the app's output is isolated at `apps/<app-id>/dist`. Current static frontends deploy independently to Cloudflare Pages; future server-side APIs and stateful services may deploy independently to Cloudflare Workers. Deploying one app must not publish or depend on another game.
 
 See [Cloudflare deployment](docs/deployment/cloudflare.md) for Pages projects, GitHub Actions secrets, build configuration and the Worker service policy. The Free4Talk App Store entry for each game should point to that game's deployed HTTPS URL. Follow the official submission requirements for its root document and icon assets.
 
