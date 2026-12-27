@@ -5,7 +5,7 @@
 - `apps/game-collection`: deployable Free4Talk App Store frontend.
 - `packages/game-sdk`: shared renderer-neutral types and contracts.
 - `packages/free4talk-bridge`: iframe host boundary and lifecycle.
-- `packages/multiplayer`: transport-neutral session contracts and message envelopes.
+- `packages/multiplayer`: transport-neutral session contracts, validated host transport adapter, and OWNER-authoritative session coordinator.
 - `packages/game-registry`: catalogue metadata.
 - `packages/games/*`: independently testable game rules and game-specific code.
 
@@ -19,4 +19,4 @@ Use React/DOM for forms, board games, word games and menus. Add Phaser only to g
 
 ## State ownership
 
-Single-player games own local state. Multiplayer games should use an authoritative session coordinator (initially the Free4Talk OWNER) and validate actions before broadcasting state changes. The browser client is untrusted; never accept a move solely because a client claims it is legal.
+Single-player games own local state. Multiplayer games should use an authoritative session coordinator (initially the Free4Talk OWNER) and validate actions before broadcasting state changes. The browser client is untrusted; never accept a move solely because a client claims it is legal. Non-owners submit typed actions to the current OWNER; the OWNER validates and reduces them, then broadcasts revisioned snapshots. Clients accept snapshots only from the current OWNER and only when the revision advances. OWNER departure does not trigger automatic ownership transfer.
