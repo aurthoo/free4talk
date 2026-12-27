@@ -1,0 +1,28 @@
+{
+  "name": "chess-core",
+  "projectType": "library",
+  "sourceRoot": "packages/games/chess/src",
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run",
+        "cwd": "packages/games/chess"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit",
+        "cwd": "packages/games/chess"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint src",
+        "cwd": "packages/games/chess"
+      }
+    }
+  }
+}

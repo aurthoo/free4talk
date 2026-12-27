@@ -10,11 +10,12 @@ Production deployment is restricted to pushes on `main`. Changes on `develop` ar
 
 ## Cloudflare Pages projects
 
-The workflow currently deploys this independently buildable game:
+The workflow deploys each independently buildable game as its own Pages project:
 
 | App | Pages project | Build output |
 | --- | --- | --- |
 | Tic-Tac-Toe | `free4talk-tic-tac-toe` | `apps/tic-tac-toe/dist` |
+| Chess | `free4talk-chess` | `apps/chess/dist` |
 
 The GitHub Actions workflow creates the Pages project if it does not exist, using `main` as its production branch, then deploys the prebuilt artifact with Wrangler. Do not configure a second competing build pipeline in the Pages dashboard.
 
@@ -33,8 +34,10 @@ Each job runs `bun install --frozen-lockfile`, builds only its app with Nx, then
 ```bash
 bun install --frozen-lockfile
 bunx nx run tic-tac-toe:build
-
 bun --cwd apps/tic-tac-toe run preview
+
+bunx nx run chess:build
+bun --cwd apps/chess run preview
 ```
 
 ## Custom domains and SPA behavior
