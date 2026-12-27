@@ -91,7 +91,7 @@ export function App() {
           <div className="game-footer">
             <strong className="turn-status" aria-live="polite">
               {host.connected && host.ready && !multiplayer.isReady
-                ? multiplayer.snapshot ? 'Synchronizing game state' : 'Waiting for a second player'
+                ? multiplayer.isSynchronizing ? 'Synchronizing game state…' : multiplayer.snapshot ? 'Could not synchronize. Retry to reconnect.' : 'Waiting for a second player'
                 : turnLabel}
             </strong>
             {multiplayer.isReady && state.status !== 'playing' ? (
@@ -107,6 +107,8 @@ export function App() {
               ) : (
                 <Button onClick={() => multiplayer.dispatch({ type: 'REMATCH_REQUEST' })}>Request rematch</Button>
               )
+            ) : host.connected && host.ready && multiplayer.snapshot && !multiplayer.isReady && !multiplayer.isSynchronizing ? (
+              <Button onClick={multiplayer.retrySynchronization}>Retry sync</Button>
             ) : !host.connected ? (
               <Button variant="secondary" onClick={reset}>New game</Button>
             ) : null}
