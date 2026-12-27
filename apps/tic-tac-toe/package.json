@@ -19,7 +19,8 @@
     "@free4talk/ui": "workspace:*",
     "@free4talk/device-capabilities": "workspace:*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@free4talk/app-runtime": "workspace:*"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
