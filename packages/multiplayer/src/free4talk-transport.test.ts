@@ -59,6 +59,24 @@ describe('Free4Talk transport', () => {
     expect(received).toHaveBeenCalledWith({ ...envelope, senderId: 'verified-peer' });
   });
 
+
+  it('reports malformed incoming host messages without retaining their payload', () => {
+    const h = createBridgeHarness();
+    const onDiagnostic = vi.fn();
+    const transport = createFree4TalkTransport({
+      bridge: h.bridge, localPlayerId: 'local', getRecipients: () => ['peer-a'], onDiagnostic,
+    });
+    const received = vi.fn();
+    transport.subscribe(received);
+    h.emit({ cmd: 'MESSAGE', from: 'peer', data: { token: 'private' }, raw: {} });
+    expect(received).not.toHaveBeenCalled();
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.message_rejected',
+      level: 'warning',
+      details: { reason: 'invalid_envelope' },
+    });
+  });
+
   it('drops malformed messages and supports unsubscribe', () => {
     const h = createBridgeHarness();
     const transport = createFree4TalkTransport({
