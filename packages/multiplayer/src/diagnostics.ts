@@ -43,7 +43,7 @@ export interface MultiplayerDiagnosticReporter {
 }
 
 const MAX_EVENTS = 50;
-const SAFE_DETAIL_KEY = /^[a-z][a-zA-Z0-9_]{0,31}$/;
+const SAFE_DETAIL_KEY = /^[a-z][a-zA-Z0-9_]{0,31}$/;\nconst SENSITIVE_DETAIL_KEY = /(?:^|_)(?:id|ids|identifier|payload|token|secret|message|room|player|participant|session|owner|guest)(?:$|_)/i;
 
 function sanitizeDetails(
   details?: Readonly<Record<string, unknown>>,
@@ -51,7 +51,7 @@ function sanitizeDetails(
   if (!details) return undefined;
   const safe: Record<string, string | number | boolean> = {};
   for (const [key, value] of Object.entries(details)) {
-    if (!SAFE_DETAIL_KEY.test(key)) continue;
+    if (!SAFE_DETAIL_KEY.test(key) || SENSITIVE_DETAIL_KEY.test(key)) continue;
     if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) {
       safe[key] = value;
     } else if (typeof value === 'string') {
