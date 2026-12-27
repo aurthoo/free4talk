@@ -34,3 +34,6 @@ The shared `Alert` is a composable status-message surface. Use `AlertTitle` and 
 
 
 The compound `Tabs` API consists of `Tabs`, `TabsList`, `TabsTrigger`, and `TabsContent`. Provide a stable `defaultValue` for uncontrolled usage, or pass `value` and `onValueChange` for controlled usage. Triggers and panels are connected with generated IDs and ARIA relationships. Arrow keys move between enabled tabs and activate them; Home/End move to the first/last enabled tab. Horizontal tabs use Left/Right, while vertical tabs use Up/Down. Keep tab labels concise and panel content focused. Inactive panels remain mounted but are hidden.
+
+
+`Switch` is a native checkbox exposed with `role="switch"` semantics. Use `checked`/`defaultChecked` and `onCheckedChange` for boolean state, or retain the native `onChange` event when integrating with form libraries. An optional visible `label` is associated with the input; optional `description` is connected through `aria-describedby`. Keep the switch label concise and use the control for immediate binary settings rather than form submission choices. The focus ring remains visible for keyboard users, and the touch target meets the shared 44px minimum.
