@@ -60,6 +60,31 @@ describe('authoritative multiplayer session', () => {
     }));
   });
 
+  it('contains failed OWNER snapshot responses without changing authority', () => {
+    const h = createTransport();
+    const onDiagnostic = vi.fn();
+    const owner = createAuthoritativeSession<State, Action>({
+      initialSnapshot: { ...makeSnapshot('owner', 4), state: { count: 9 } },
+      localPlayerId: 'owner', transport: h.transport,
+      isAction, isState, validateAction: () => true,
+      reduce: (state, action) => ({ count: state.count + action.amount }),
+      onDiagnostic,
+    });
+
+    h.sendReliable.mockReturnValueOnce(false);
+    expect(() => h.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 2 }, 'guest'))).not.toThrow();
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_response' },
+    });
+    expect(owner.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 9 } });
+
+    h.sendReliable.mockImplementationOnce(() => { throw new Error('transport unavailable'); });
+    expect(() => h.emit({ ...makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 3 }, 'guest'), sequence: 2 })).not.toThrow();
+    expect(onDiagnostic).toHaveBeenCalledTimes(2);
+    expect(owner.getSnapshot().ownerId).toBe('owner');
+    owner.dispose();
+  });
+
   it('routes non-owner actions to the OWNER without optimistic state changes', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
