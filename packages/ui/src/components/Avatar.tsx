@@ -14,9 +14,12 @@ export interface AvatarProps extends Omit<ComponentPropsWithoutRef<'span'>, 'chi
 function initialsFromLabel(label: string): string {
   const parts = label.trim().split(/\\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
+  const first = parts[0] ?? '';
+  const last = parts[parts.length - 1] ?? first;
+  if (!first) return '?';
   return parts.length === 1
-    ? parts[0].slice(0, 2).toUpperCase()
-    : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    ? first.slice(0, 2).toUpperCase()
+    : `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
 export function Avatar({
