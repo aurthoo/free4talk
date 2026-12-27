@@ -109,9 +109,9 @@ See [Game development guide](docs/game-development/adding-a-game.md).
 
 ## Deployment
 
-Build an app with `bunx nx run <app-id>:build`. Nx builds the app's required workspace dependencies, and the app's output is isolated at `apps/<app-id>/dist`. Configure the hosting provider for that directory only. Deploying one app must not publish or depend on the collection app or any other game.
+Build an app with `bunx nx run <app-id>:build`. Nx builds the app's required workspace dependencies, and the app's output is isolated at `apps/<app-id>/dist`. Current static frontends deploy independently to Cloudflare Pages; future server-side APIs and stateful services may deploy independently to Cloudflare Workers. Deploying one app must not publish or depend on the collection app or any other game.
 
-The Free4Talk App Store entry for each game should point to that game's deployed HTTPS URL. Follow the official submission requirements for its root document and icon assets.
+See [Cloudflare deployment](docs/deployment/cloudflare.md) for Pages projects, GitHub Actions secrets, build configuration and the Worker service policy. The Free4Talk App Store entry for each game should point to that game's deployed HTTPS URL. Follow the official submission requirements for its root document and icon assets.
 
 ## Licence
 
