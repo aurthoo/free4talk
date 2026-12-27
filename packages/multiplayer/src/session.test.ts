@@ -365,8 +365,8 @@ describe('authoritative multiplayer session', () => {
       ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 3 } }, 'owner'),
       sequence: 1,
     });
-    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
-    expect(guest.isSynchronizing()).toBe(false);
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
+    expect(guest.isSynchronizing()).toBe(true);
 
     // The equal-revision response is accepted as the recovery baseline and completes recovery.
     h.emit({
