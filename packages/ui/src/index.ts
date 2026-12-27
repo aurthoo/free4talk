@@ -1,6 +1,8 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './primitives/Button';
 export { Panel, type PanelProps } from './primitives/Panel';
 export { StatusBadge, type StatusBadgeProps } from './primitives/StatusBadge';
+export { Input, type InputProps, type InputSize } from './components/Input';
+export { Textarea, type TextareaProps } from './components/Textarea';
 export {
   Card,
   CardHeader,

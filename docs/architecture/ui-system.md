@@ -7,11 +7,13 @@
 - Shared, accessible primitives belong in this package.
 - Game-specific presentation belongs with the game package.
 - Applications consume the public API from `@free4talk/ui`.
-- Do not copy shared buttons, cards, badges, or separators into individual games.
+- Do not copy shared buttons, cards, badges, separators, or form controls into individual games.
 
 ## Component conventions
 
 The package follows shadcn/ui composition conventions: small composable components, explicit variants, semantic HTML, and caller-provided `className` extension points. The existing `Button`, `Panel`, and `StatusBadge` exports remain compatible.
+
+The `Input` and `Textarea` components preserve native form attributes, support explicit invalid state, and expose `aria-invalid` for assistive technology. Associate visible labels and error/help text in consuming forms using `htmlFor` and `aria-describedby`; the controls intentionally do not render implicit labels.
 
 The `cn()` helper supports conditional class composition without adding a runtime dependency. It intentionally does not yet perform Tailwind utility conflict resolution.
 
