@@ -423,3 +423,21 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .f4t-toast { animation: none; }
 }
+
+
+.f4t-avatar {
+  display: inline-flex; width: 36px; height: 36px; flex: 0 0 auto; align-items: center;
+  justify-content: center; overflow: hidden; border: 1px solid var(--f4t-color-border);
+  border-radius: 50%; background: var(--f4t-color-surface-raised); color: var(--f4t-color-text);
+  vertical-align: middle;
+}
+.f4t-avatar--small { width: 28px; height: 28px; font-size: .68rem; }
+.f4t-avatar--medium { width: 36px; height: 36px; font-size: .8rem; }
+.f4t-avatar--large { width: 44px; height: 44px; font-size: .95rem; }
+.f4t-avatar--xlarge { width: 56px; height: 56px; font-size: 1.1rem; }
+.f4t-avatar__image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.f4t-avatar__fallback {
+  display: grid; width: 100%; height: 100%; place-items: center;
+  background: linear-gradient(145deg, #263b58, #15243a); font-weight: 750;
+  letter-spacing: .025em; line-height: 1; user-select: none;
+}
