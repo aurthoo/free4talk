@@ -43,7 +43,7 @@ export interface MultiplayerDiagnosticReporter {
 }
 
 const MAX_EVENTS = 50;
-const SAFE_DETAIL_KEY = /^[a-z][a-zA-Z0-9_]{0,31}$/;\nconst SENSITIVE_DETAIL_KEY = /(?:^|_)(?:id|ids|identifier|payload|token|secret|message|room|player|participant|session|owner|guest)(?:$|_)/i;
+const SAFE_DETAIL_KEY = /^[a-z][a-zA-Z0-9_]{0,31}$/;\nconst SENSITIVE_DETAIL_KEY = /(?:id|identifier|payload|token|secret|message|room|player|participant|session|owner|guest)/i;
 
 function sanitizeDetails(
   details?: Readonly<Record<string, unknown>>,
