@@ -3,7 +3,7 @@ import { cn } from '../lib/cn';
 
 export type InputSize = 'small' | 'medium' | 'large';
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   invalid?: boolean;
   size?: InputSize;
 }

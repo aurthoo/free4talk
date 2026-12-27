@@ -6,7 +6,10 @@ import { Tooltip } from './Tooltip';
 describe('shared tooltip', () => {
   it('associates concise descriptive content with its trigger', () => {
     const markup = renderToString(
-      createElement(Tooltip, { content: 'Copy room link' }, createElement('button', null, 'Copy')),
+      createElement(Tooltip, {
+        content: 'Copy room link',
+        children: createElement('button', null, 'Copy'),
+      }),
     );
 
     expect(markup).toMatch(/<button[^>]*aria-describedby=/);
@@ -21,7 +24,8 @@ describe('shared tooltip', () => {
         content: 'More information',
         className: 'custom-wrapper',
         contentClassName: 'custom-content',
-      }, createElement('button', null, 'Info')),
+        children: createElement('button', null, 'Info'),
+      }),
     );
 
     expect(markup).toContain('custom-wrapper');
