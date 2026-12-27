@@ -68,7 +68,7 @@ export function useFree4TalkTicTacToeSession(
     let unsubscribeSession: (() => void) | null = null;
     let unsubscribeSynchronization: (() => void) | null = null;
     let unsubscribeBootstrap: (() => void) | null = null;
-    let bootstrapTimer: ReturnType<typeof window.setInterval> | null = null;
+    let bootstrapTimer: number | null = null;
 
     const createSession = (sessionId: string) => {
       if (!active || createdSession) return;
