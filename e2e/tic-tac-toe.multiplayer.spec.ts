@@ -10,10 +10,10 @@ test.beforeEach(() => {
   hostDiagnostics.length = 0;
 });
 
-test.afterEach(async (_fixtures, testInfo) => {
+test.afterEach(async ({}, testInfo) => {
   if (testInfo.status !== testInfo.expectedStatus && hostDiagnostics.length > 0) {
     await testInfo.attach('host-iframe-diagnostics', {
-      body: hostDiagnostics.join('\\n'),
+      body: hostDiagnostics.join('\n'),
       contentType: 'text/plain',
     });
   }
@@ -100,17 +100,13 @@ async function createHostClient(
     }, message);
   });
 
-  // The bridge deliberately accepts only the official HTTPS Free4Talk parent
-  // origin. Serve the Vite app through that origin in the test browser so the
-  // iframe is not blocked as mixed content, while proxying its requests locally.
+  // Serve the Vite app through the official HTTPS origin so the host bridge's
+  // strict origin checks remain active without mixed-content iframe blocking.
   const proxyGameRequest = async (route: import('@playwright/test').Route) => {
     const requestUrl = new URL(route.request().url());
     const targetUrl = `${gameDevServer}${requestUrl.pathname}${requestUrl.search}`;
     const response = await route.fetch({
       url: targetUrl,
-      // Preserve the local Vite host identity when proxying a request whose
-      // browser-visible origin is the official HTTPS host. Firefox is stricter
-      // about forwarding the original Host header through route.fetch.
       headers: { ...route.request().headers(), host: '127.0.0.1:4174' },
     });
     if (!response.ok()) {
@@ -120,9 +116,6 @@ async function createHostClient(
   };
 
   await page.route(`${hostOrigin}/**`, proxyGameRequest);
-  // Match the iframe's exact root URL explicitly as well. Some browser engines
-  // do not apply the trailing /** glob to the bare origin root consistently;
-  // an unmatched request would load the real Free4Talk site instead of Vite.
   await page.route(`${hostOrigin}/`, proxyGameRequest);
   await page.route(`${hostOrigin}/external-app-client.html**`, (route) =>
     route.fulfill({
@@ -194,7 +187,6 @@ test('two independent Free4Talk clients synchronize authorized moves', async ({ 
   }
 });
 
-
 test('a reconnected guest recovers the live game and completes rematch decisions', async ({ browser }) => {
   const roster: Participant[] = [
     { id: 'owner-1', role: 'OWNER' },
@@ -217,8 +209,6 @@ test('a reconnected guest recovers the live game and completes rematch decisions
     await guestGame.getByRole('button', { name: 'Cell 4: empty' }).click();
     await expect(ownerGame.getByRole('button', { name: 'Cell 4: O' })).toBeVisible();
 
-    // Simulate a browser disconnect, then reconnect the same host participant
-    // with a fresh client context. The OWNER retains the authoritative session.
     await guest.close();
     guest = await createHostClient(browser, 'guest-1', 'GUEST', roster);
     owner.connectPeer(guest);
@@ -234,20 +224,17 @@ test('a reconnected guest recovers the live game and completes rematch decisions
     await ownerGame.getByRole('button', { name: 'Cell 3: empty' }).click();
     await expect(guestGame.getByRole('button', { name: 'Cell 3: X' })).toBeVisible();
 
-    // A declined request must leave the completed board intact.
     await ownerGame.getByRole('button', { name: 'Request rematch' }).click();
     await expect(guestGame.getByRole('button', { name: 'Accept rematch' })).toBeVisible();
     await guestGame.getByRole('button', { name: 'Decline' }).click();
     await expect(ownerGame.getByRole('button', { name: 'Request rematch' })).toBeVisible();
     await expect(ownerGame.getByRole('button', { name: 'Cell 1: X' })).toBeVisible();
 
-    // The requester can cancel a pending rematch without resetting the game.
     await ownerGame.getByRole('button', { name: 'Request rematch' }).click();
     await expect(ownerGame.getByRole('button', { name: 'Cancel request' })).toBeVisible();
     await ownerGame.getByRole('button', { name: 'Cancel request' }).click();
     await expect(guestGame.getByRole('button', { name: 'Request rematch' })).toBeVisible();
 
-    // Only an explicit acceptance starts the next round.
     await ownerGame.getByRole('button', { name: 'Request rematch' }).click();
     await guestGame.getByRole('button', { name: 'Accept rematch' }).click();
     await expect(ownerGame.getByRole('button', { name: 'Cell 1: empty' })).toBeEnabled();
