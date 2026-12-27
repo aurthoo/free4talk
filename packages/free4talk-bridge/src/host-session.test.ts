@@ -378,4 +378,33 @@ describe('Free4talk host session', () => {
     ]));
     expect(getFree4TalkGameAssignment(session.getSnapshot())?.local.id).toBe('guest-1');
   });
+
+  it('publishes OWNER departure as a terminal guest state without electing a replacement', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    const updates: ReturnType<typeof session.getSnapshot>[] = [];
+    session.subscribe((snapshot) => updates.push(snapshot));
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).not.toBeNull();
+
+    const updatesBeforeDeparture = updates.length;
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+
+    const departed = session.getSnapshot();
+    expect(updates.length).toBeGreaterThan(updatesBeforeDeparture);
+    expect(departed.me).toEqual({ id: 'guest-1', role: 'GUEST' });
+    expect(departed.participants).toEqual([{ id: 'guest-1', role: 'GUEST' }]);
+    expect(departed.participants.some((participant) => participant.role === 'OWNER')).toBe(false);
+    expect(getFree4TalkGameAssignment(departed)).toBeNull();
+    expect(getFree4TalkRoomStatus(departed)).toBe('owner-left');
+  });
+
 });
