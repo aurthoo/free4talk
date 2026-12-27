@@ -12,7 +12,7 @@ export interface AvatarProps extends Omit<ComponentPropsWithoutRef<'span'>, 'chi
 }
 
 function initialsFromLabel(label: string): string {
-  const parts = label.trim().split(/\\s+/).filter(Boolean);
+  const parts = label.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
   const first = parts[0] ?? '';
   const last = parts[parts.length - 1] ?? first;
