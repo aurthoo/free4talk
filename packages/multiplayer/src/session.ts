@@ -104,15 +104,15 @@ export function createAuthoritativeSession<TState, TAction>(
     clearSnapshotRequestTimer();
     snapshotRequestTimer = setTimeout(() => {
       snapshotRequestTimer = null;
-      if (!awaitingSnapshot) return;
+      if (disposed || !awaitingSnapshot) return;
       if (snapshotRequestAttempts >= snapshotRequestMaxAttempts) {
         options.onDiagnostic?.({ code: 'session.snapshot_timeout', level: 'error', details: { attempts: snapshotRequestAttempts } });
         awaitingSnapshot = false;
         publishSynchronization();
         return;
       }
-      if (!sendSnapshotRequest()) {
-        options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
+      if (!sendSnapshotRequest()) {\n        if (disposed) return;
+          options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
         awaitingSnapshot = false;
         publishSynchronization();
         return;
