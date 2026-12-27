@@ -144,4 +144,44 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
       guest.dispose();
     }
   });
+
+  it('rejects queued actions from a departed participant after a new room generation starts', () => {
+    const network = createInMemoryNetwork();
+    const oldSnapshot: SessionSnapshot<TicTacToeMultiplayerState> = {
+      sessionId: 'tic-tac-toe-old-generation',
+      revision: 0,
+      ownerId: 'owner',
+      state: createTicTacToeMultiplayerState('owner', 'guest-old'),
+    };
+    const oldOwner = createSession('owner', network.createTransport('owner'), oldSnapshot);
+    const oldGuest = createSession('guest-old', network.createTransport('guest-old'), oldSnapshot);
+
+    // The departing guest's action is queued but has not reached the OWNER.
+    oldGuest.dispatch({ type: 'MOVE', index: 0 });
+    oldGuest.dispose();
+    oldOwner.dispose();
+
+    const newSnapshot: SessionSnapshot<TicTacToeMultiplayerState> = {
+      sessionId: 'tic-tac-toe-new-generation',
+      revision: 0,
+      ownerId: 'owner',
+      state: createTicTacToeMultiplayerState('owner', 'guest-new'),
+    };
+    const newOwner = createSession('owner', network.createTransport('owner'), newSnapshot);
+    const newGuest = createSession('guest-new', network.createTransport('guest-new'), newSnapshot);
+
+    try {
+      network.flush();
+      expect(newOwner.getSnapshot()).toEqual(newSnapshot);
+      expect(newGuest.getSnapshot()).toEqual(newSnapshot);
+
+      newGuest.dispatch({ type: 'MOVE', index: 0 });
+      network.flush();
+      expect(newOwner.getSnapshot().state.game.board[0]).toBe('O');
+      expect(newGuest.getSnapshot()).toEqual(newOwner.getSnapshot());
+    } finally {
+      newOwner.dispose();
+      newGuest.dispose();
+    }
+  });
 });
