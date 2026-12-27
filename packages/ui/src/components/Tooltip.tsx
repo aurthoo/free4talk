@@ -5,7 +5,7 @@ export interface TooltipProps {
   /** Content announced as a description of the trigger. Keep it concise. */
   content: string;
   /** A single focusable or otherwise interactive trigger element. */
-  children: ReactElement<{ 'aria-describedby'?: string }>;
+  children: ReactElement<{ 'aria-describedby'?: string | undefined }>;
   className?: string;
   contentClassName?: string;
 }
