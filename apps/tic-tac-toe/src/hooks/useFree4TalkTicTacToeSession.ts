@@ -120,7 +120,9 @@ export function useFree4TalkTicTacToeSession(
       // it through an authenticated, request/response handshake before joining.
       const sessionId = createTicTacToeRoomSessionId(owner.id);
       unsubscribeBootstrap = bridge.subscribe((event) => {
-        if (event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
+        // A callback already queued by the host bridge may run after cleanup.
+        // Never answer bootstrap requests for a room generation that is no longer active.
+        if (!active || event.cmd !== 'MESSAGE' || event.from !== guest.id || !isRecord(event.data)) return;
         const request = event.data;
         if (
           request.kind !== TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND ||
@@ -148,7 +150,9 @@ export function useFree4TalkTicTacToeSession(
       const request = createTicTacToeBootstrapRequest(requestId, owner.id, guest.id);
       const sendRequest = () => bridge.sendTcpMessage(owner.id, request);
       unsubscribeBootstrap = bridge.subscribe((event) => {
-        if (event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
+        // Unsubscription cannot cancel callbacks already queued by the host bridge.
+        // The active guard prevents delayed responses from reviving a departed room.
+        if (!active || event.cmd !== 'MESSAGE' || event.from !== owner.id) return;
         if (isRecord(event.data) && event.data.kind === TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND) {
           const response = parseTicTacToeBootstrapResponse(
             event.data,
