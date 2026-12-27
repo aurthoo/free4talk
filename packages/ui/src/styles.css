@@ -174,3 +174,39 @@ button { -webkit-tap-highlight-color: transparent; }
 .f4t-checkbox[aria-invalid="true"], .f4t-radio[aria-invalid="true"] { outline: 2px solid var(--f4t-color-danger); outline-offset: 2px; }
 .f4t-radio-group { display: flex; min-width: 0; flex-wrap: wrap; gap: 12px; margin: 0; border: 0; padding: 0; }
 .f4t-radio-group:disabled { opacity: .6; }
+
+ 
+.f4t-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-width: 32rem;
+  max-height: min(85dvh, 48rem);
+  margin: auto;
+  overflow: visible;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--f4t-color-text);
+}
+.f4t-dialog::backdrop {
+  background: rgb(3 8 16 / 72%);
+  backdrop-filter: blur(3px);
+}
+.f4t-dialog__surface {
+  max-height: min(85dvh, 48rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--f4t-color-border);
+  border-radius: var(--f4t-radius-card);
+  background: var(--f4t-color-surface-raised);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 42%);
+}
+.f4t-dialog__header { display: grid; gap: 7px; padding: 22px 22px 0; }
+.f4t-dialog__title { margin: 0; font-size: 1.125rem; font-weight: 750; letter-spacing: -.02em; }
+.f4t-dialog__description { margin: 0; color: var(--f4t-color-muted); font-size: .9rem; line-height: 1.5; }
+.f4t-dialog__content { padding: 20px 22px 22px; }
+@media (max-width: 480px) {
+  .f4t-dialog { width: calc(100% - 1rem); max-height: 90dvh; }
+  .f4t-dialog__surface { max-height: 90dvh; border-radius: 18px; }
+  .f4t-dialog__header { padding: 18px 18px 0; }
+  .f4t-dialog__content { padding: 16px 18px 18px; }
+}
