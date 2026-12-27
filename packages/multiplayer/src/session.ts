@@ -9,6 +9,7 @@ export interface AuthoritativeSessionOptions<TState, TAction> {
   readonly localPlayerId: PlayerId;
   readonly transport: GameTransport;
   readonly isAction: (value: unknown) => value is TAction;
+  readonly isState: (value: unknown) => value is TState;
   readonly validateAction: (state: TState, action: TAction, senderId: PlayerId) => boolean;
   readonly reduce: (state: TState, action: TAction, senderId: PlayerId) => TState;
   readonly now?: () => number;
@@ -23,6 +24,7 @@ function parseSnapshot<TState>(
   value: unknown,
   expectedSessionId: string,
   expectedOwnerId: PlayerId,
+  isState: (value: unknown) => value is TState,
 ): SessionSnapshot<TState> | null {
   if (!isRecord(value)) return null;
   if (
@@ -30,7 +32,8 @@ function parseSnapshot<TState>(
     !Number.isSafeInteger(value.revision) ||
     (value.revision as number) < 0 ||
     value.ownerId !== expectedOwnerId ||
-    !Object.hasOwn(value, 'state')
+    !Object.hasOwn(value, 'state') ||
+    !isState(value.state)
   ) return null;
 
   return {
@@ -52,6 +55,7 @@ export function createAuthoritativeSession<TState, TAction>(
   let snapshot = options.initialSnapshot;
   let outgoingSequence = 0;
   const listeners = new Set<(next: SessionSnapshot<TState>) => void>();
+  const lastSequenceBySender = new Map<PlayerId, number>();
   const now = options.now ?? Date.now;
   const createMessageId = options.createMessageId ??
     ((sequence: number) => `${options.localPlayerId}:${sequence}`);
@@ -95,13 +99,18 @@ export function createAuthoritativeSession<TState, TAction>(
 
   const unsubscribe = options.transport.subscribe((message) => {
     if (message.sessionId !== snapshot.sessionId) return;
+    if (!message.messageId.trim() || !message.senderId.trim() ||
+      !Number.isSafeInteger(message.sequence) || message.sequence < 0) return;
+    const lastSequence = lastSequenceBySender.get(message.senderId) ?? -1;
+    if (message.sequence <= lastSequence) return;
+    lastSequenceBySender.set(message.senderId, message.sequence);
     if (message.type === ACTION_MESSAGE) {
       if (snapshot.ownerId !== options.localPlayerId || !options.isAction(message.payload)) return;
       applyAction(message.payload, message.senderId);
       return;
     }
     if (message.type !== SNAPSHOT_MESSAGE || message.senderId !== snapshot.ownerId) return;
-    const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId);
+    const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId, options.isState);
     if (!next || next.revision <= snapshot.revision) return;
     publish(next);
   });
@@ -125,6 +134,7 @@ export function createAuthoritativeSession<TState, TAction>(
     dispose() {
       unsubscribe();
       listeners.clear();
+      lastSequenceBySender.clear();
     },
   };
 }
