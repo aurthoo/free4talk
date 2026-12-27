@@ -1,0 +1,19 @@
+{
+  "name": "app-runtime",
+  "projectType": "library",
+  "sourceRoot": "packages/app-runtime/src",
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run packages/app-runtime/src"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p packages/app-runtime/tsconfig.json"
+      }
+    }
+  }
+}
