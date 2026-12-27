@@ -35,7 +35,7 @@ The transport recipient provider should return current Free4Talk app-participant
 
 ## Tic-Tac-Toe integration
 
-The game package exposes a separate `./multiplayer` entry point so room-specific rules stay out of the base board implementation. The OWNER is assigned X and the sole GUEST is assigned O. Each move includes only a cell index; the authenticated Free4Talk `from` identity is used by the OWNER to validate whose turn it is. The game collection creates a room-scoped session only after the host is ready and exactly one OWNER plus one GUEST are present. Until then, the embedded board is read-only and displays a waiting state. Standalone preview continues to use local-only rules. Multiplayer reset/rematch and automatic recovery are intentionally not enabled until they have explicit synchronized actions.
+The game package exposes a separate `./multiplayer` entry point so room-specific rules stay out of the base board implementation. The OWNER is assigned X and the sole GUEST is assigned O. Each move includes only a cell index; the authenticated Free4Talk `from` identity is used by the OWNER to validate whose turn it is. The game collection creates a room-scoped session only after the host is ready and exactly one OWNER plus one GUEST are present. Until then, the embedded board is read-only and displays a waiting state. Standalone preview continues to use local-only rules. Rematch is available only through explicit synchronized request/accept/decline/cancel actions. The runtime state guard also verifies board counts, turn parity, winner lines, terminal status, and pending-rematch consistency before a replicated snapshot can be accepted.
 
 ## Ownership and recovery
 
