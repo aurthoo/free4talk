@@ -1,0 +1,55 @@
+name: Independent app builds
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/independent-app-builds.yml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: independent-app-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [game-collection, tic-tac-toe]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+      - name: Build only this app
+        run: bunx nx run ${{ matrix.app }}:build
+      - name: Verify independent build output
+        run: test -s apps/${{ matrix.app }}/dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-${{ github.sha }}
+          path: apps/${{ matrix.app }}/dist/
+          if-no-files-found: error
+          retention-days: 14
