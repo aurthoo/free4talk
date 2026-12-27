@@ -12,8 +12,8 @@ export interface GameEnvelope<TPayload = unknown> {
 }
 
 export interface GameTransport {
-  sendReliable<T>(message: GameEnvelope<T>): void;
-  sendEphemeral<T>(message: GameEnvelope<T>): void;
+  sendReliable<T>(message: GameEnvelope<T>, to?: readonly PlayerId[]): boolean;
+  sendEphemeral<T>(message: GameEnvelope<T>, to?: readonly PlayerId[]): boolean;
   subscribe(handler: (message: GameEnvelope) => void): () => void;
 }
 
@@ -33,3 +33,6 @@ export interface MultiplayerSession<TState, TAction> {
   dispatch(action: TAction): void;
   subscribe(listener: (snapshot: SessionSnapshot<TState>) => void): () => void;
 }
+
+export * from './free4talk-transport';
+export * from './session';
