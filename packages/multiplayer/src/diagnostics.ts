@@ -79,12 +79,13 @@ export function createMultiplayerDiagnosticReporter(
   return {
     report(event: MultiplayerDiagnosticInput) {
       if (disposed) return;
+      const details = sanitizeDetails(event.details);
       const next: MultiplayerDiagnostic = {
         id: ++sequence,
         code: event.code,
         level: event.level,
         at: typeof event.at === 'number' && Number.isFinite(event.at) ? event.at : now(),
-        ...(sanitizeDetails(event.details) ? { details: sanitizeDetails(event.details) } : {}),
+        ...(details ? { details } : {}),
       };
       events.push(next);
       if (events.length > maxEvents) events.splice(0, events.length - maxEvents);
