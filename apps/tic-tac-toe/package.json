@@ -1,0 +1,29 @@
+{
+  "name": "@free4talk/tic-tac-toe-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@free4talk/game-sdk": "workspace:*",
+    "@free4talk/multiplayer": "workspace:*",
+    "@free4talk/free4talk-bridge": "workspace:*",
+    "@free4talk/tic-tac-toe": "workspace:*",
+    "@free4talk/ui": "workspace:*",
+    "@free4talk/device-capabilities": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}
