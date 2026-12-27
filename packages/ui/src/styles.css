@@ -210,3 +210,41 @@ button { -webkit-tap-highlight-color: transparent; }
   .f4t-dialog__header { padding: 18px 18px 0; }
   .f4t-dialog__content { padding: 16px 18px 18px; }
 }
+
+ 
+.f4t-tooltip { position: relative; display: inline-flex; max-width: 100%; vertical-align: middle; }
+.f4t-tooltip__trigger { display: inline-flex; min-width: 0; }
+.f4t-tooltip__content {
+  position: absolute;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 2rem));
+  transform: translate(-50%, 4px);
+  border: 1px solid var(--f4t-color-border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: #07101e;
+  color: var(--f4t-color-text);
+  font-size: .78rem;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms;
+}
+.f4t-tooltip:hover .f4t-tooltip__content,
+.f4t-tooltip:focus-within .f4t-tooltip__content {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: none) {
+  .f4t-tooltip__content { max-width: min(14rem, calc(100vw - 1.5rem)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .f4t-tooltip__content { transition: none; }
+}
