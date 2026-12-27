@@ -25,8 +25,8 @@ export interface SessionSnapshot<TState> {
 }
 
 /**
- * Transport-independent contract only. A Free4Talk transport adapter must map this
- * contract to the exact MESSAGE envelope documented by the host protocol.
+ * Shared envelope and transport contract. The concrete Free4Talk adapter is exported
+ * below and keeps host-specific serialization outside game packages.
  */
 export interface MultiplayerSession<TState, TAction> {
   getSnapshot(): SessionSnapshot<TState>;
