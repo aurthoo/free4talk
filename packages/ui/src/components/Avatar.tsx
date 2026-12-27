@@ -28,8 +28,8 @@ export function Avatar({
   imageClassName,
   ...props
 }: AvatarProps) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(src) && !imageFailed;
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const showImage = Boolean(src) && failedSrc !== src;
 
   return (
     <span
@@ -46,7 +46,7 @@ export function Avatar({
           aria-hidden="true"
           loading="lazy"
           decoding="async"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedSrc(src)}
         />
       ) : (
         <span className="f4t-avatar__fallback" aria-hidden="true">
