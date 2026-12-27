@@ -183,7 +183,7 @@ export function createAuthoritativeSession<TState, TAction>(
       return;
     }
     const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId, options.isState);
-    if (!next || next.revision <= snapshot.revision) {
+    if (!next || next.revision < snapshot.revision || (!awaitingSnapshot && next.revision <= snapshot.revision)) {
       options.onDiagnostic?.({ code: 'session.snapshot_rejected', level: 'warning', details: { reason: next ? 'stale_revision' : 'invalid_payload' } });
       return;
     }
