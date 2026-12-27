@@ -114,4 +114,21 @@ describe('Tic-Tac-Toe multiplayer rules', () => {
     expect(accepted.game.board).toEqual(Array(9).fill(null));
     expect(accepted.rematch).toEqual({ status: 'none', requestedBy: null });
   });
+  it('rejects unauthorized, duplicate, and stale rematch actions without changing state', () => {
+    const finished = completedGame();
+
+    expect(validateTicTacToeMove(finished, { type: 'REMATCH_REQUEST' }, 'spectator')).toBe(false);
+    expect(reduceTicTacToeMultiplayerState(finished, { type: 'REMATCH_REQUEST' }, 'spectator')).toBe(finished);
+
+    const pending = reduceTicTacToeMultiplayerState(finished, { type: 'REMATCH_REQUEST' }, 'owner');
+    expect(validateTicTacToeMove(pending, { type: 'REMATCH_REQUEST' }, 'guest')).toBe(false);
+    expect(reduceTicTacToeMultiplayerState(pending, { type: 'REMATCH_REQUEST' }, 'guest')).toBe(pending);
+
+    const nextRound = reduceTicTacToeMultiplayerState(pending, { type: 'REMATCH_ACCEPT' }, 'guest');
+    expect(validateTicTacToeMove(nextRound, { type: 'REMATCH_ACCEPT' }, 'guest')).toBe(false);
+    expect(reduceTicTacToeMultiplayerState(nextRound, { type: 'REMATCH_ACCEPT' }, 'guest')).toBe(nextRound);
+    expect(validateTicTacToeMove(nextRound, { type: 'REMATCH_CANCEL' }, 'owner')).toBe(false);
+    expect(reduceTicTacToeMultiplayerState(nextRound, { type: 'REMATCH_CANCEL' }, 'owner')).toBe(nextRound);
+  });
+
 });
