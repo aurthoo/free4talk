@@ -17,10 +17,11 @@ import {
 
 function createInMemoryNetwork() {
   const handlers = new Map<string, (message: GameEnvelope) => void>();
+  const queue: Array<{ target: string; message: GameEnvelope }> = [];
   const createTransport = (playerId: string): GameTransport => ({
     sendReliable<T>(message: GameEnvelope<T>, recipients?: readonly string[]) {
       const targets = recipients ?? [...handlers.keys()].filter((id) => id !== playerId);
-      for (const target of targets) handlers.get(target)?.(message as GameEnvelope);
+      for (const target of targets) queue.push({ target, message: message as GameEnvelope });
       return true;
     },
     sendEphemeral() {
@@ -34,7 +35,15 @@ function createInMemoryNetwork() {
     },
   });
 
-  return { createTransport };
+  return {
+    createTransport,
+    flush() {
+      while (queue.length > 0) {
+        const next = queue.shift();
+        if (next) handlers.get(next.target)?.(next.message);
+      }
+    },
+  };
 }
 
 function createSession(
@@ -70,13 +79,18 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
 
       // The first authoritative snapshot establishes the guest's baseline.
       owner.dispatch({ type: 'MOVE', index: 0 });
+      network.flush();
       expect(guest.isSynchronized()).toBe(true);
       expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
 
       guest.dispatch({ type: 'MOVE', index: 3 });
+      network.flush();
       owner.dispatch({ type: 'MOVE', index: 1 });
+      network.flush();
       guest.dispatch({ type: 'MOVE', index: 4 });
+      network.flush();
       owner.dispatch({ type: 'MOVE', index: 2 });
+      network.flush();
 
       const completed = owner.getSnapshot();
       expect(completed.state.game.status).toBe('won');
@@ -84,12 +98,14 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
       expect(guest.getSnapshot()).toEqual(completed);
 
       owner.dispatch({ type: 'REMATCH_REQUEST' });
+      network.flush();
       expect(guest.getSnapshot().state.rematch).toEqual({
         status: 'pending',
         requestedBy: 'owner',
       });
 
       guest.dispatch({ type: 'REMATCH_ACCEPT' });
+      network.flush();
       const rematch = owner.getSnapshot();
       expect(rematch.state.round).toBe(2);
       expect(rematch.state.game.board).toEqual(Array(9).fill(null));
@@ -115,10 +131,12 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
 
     try {
       owner.dispatch({ type: 'MOVE', index: 0 });
+      network.flush();
       const synchronized = guest.getSnapshot();
 
       guest.dispatch({ type: 'MOVE', index: 3 });
       expect(guest.getSnapshot()).toBe(synchronized);
+      network.flush();
       expect(owner.getSnapshot().state.game.board[3]).toBe('O');
       expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
     } finally {
