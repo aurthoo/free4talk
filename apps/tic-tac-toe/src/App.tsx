@@ -54,7 +54,7 @@ export function App() {
         : `${state.nextPlayer}’s turn`);
 
   return (
-    <main className="shell">
+    <main className="shell min-h-screen">
       <header className="topbar">
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true">F</span>
