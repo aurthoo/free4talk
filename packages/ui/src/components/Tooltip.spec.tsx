@@ -21,7 +21,7 @@ describe('shared tooltip', () => {
         content: 'More information',
         className: 'custom-wrapper',
         contentClassName: 'custom-content',
-      }, 'Info'),
+      }, createElement('button', null, 'Info')),
     );
 
     expect(markup).toContain('custom-wrapper');
