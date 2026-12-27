@@ -37,11 +37,12 @@ function createInMemoryNetwork() {
 
   return {
     createTransport,
+    deliverAt(index: number) {
+      const [next] = queue.splice(index, 1);
+      if (next) handlers.get(next.target)?.(next.message);
+    },
     flush() {
-      while (queue.length > 0) {
-        const next = queue.shift();
-        if (next) handlers.get(next.target)?.(next.message);
-      }
+      while (queue.length > 0) this.deliverAt(0);
     },
   };
 }
@@ -139,6 +140,53 @@ describe('Tic-Tac-Toe multiplayer session integration', () => {
       network.flush();
       expect(owner.getSnapshot().state.game.board[3]).toBe('O');
       expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
+    } finally {
+      owner.dispose();
+      guest.dispose();
+    }
+  });
+
+  it('recovers to the latest OWNER snapshot and rejects delayed pre-reconnect traffic', () => {
+    const network = createInMemoryNetwork();
+    const snapshot: SessionSnapshot<TicTacToeMultiplayerState> = {
+      sessionId: 'tic-tac-toe-reconnect-recovery',
+      revision: 0,
+      ownerId: 'owner',
+      state: createTicTacToeMultiplayerState('owner', 'guest'),
+    };
+    const owner = createSession('owner', network.createTransport('owner'), snapshot);
+    const guest = createSession('guest', network.createTransport('guest'), snapshot);
+
+    try {
+      owner.dispatch({ type: 'MOVE', index: 0 });
+      network.flush();
+      expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
+
+      // This action is sent before reconnect, but remains delayed in transit.
+      guest.dispatch({ type: 'MOVE', index: 3 });
+      expect(owner.getSnapshot().revision).toBe(1);
+
+      // The OWNER advances while the guest is reconnecting. Hold its broadcast
+      // so the guest must recover from the request/response snapshot instead.
+      owner.dispatch({ type: 'MOVE', index: 1 });
+      expect(owner.getSnapshot().revision).toBe(2);
+
+      expect(guest.requestSnapshot()).toBe(true);
+      // Queue order: delayed guest action, delayed OWNER broadcast, recovery request.
+      network.deliverAt(2);
+      // The OWNER responds with its latest authoritative snapshot.
+      network.deliverAt(1);
+      expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
+      expect(guest.isSynchronized()).toBe(true);
+
+      // Old guest sequence 1 is now behind the recovery request sequence 2.
+      network.deliverAt(0);
+      // The delayed duplicate OWNER snapshot must not change the recovered state.
+      network.flush();
+
+      expect(owner.getSnapshot().revision).toBe(2);
+      expect(guest.getSnapshot()).toEqual(owner.getSnapshot());
+      expect(guest.getSnapshot().state.game.board).toEqual(['X', 'O', null, null, null, null, null, null, null]);
     } finally {
       owner.dispose();
       guest.dispose();
