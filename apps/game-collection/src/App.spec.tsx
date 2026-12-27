@@ -4,12 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
 describe('game collection app', () => {
-  it('renders the responsive collection shell and first registered game', () => {
+  it('renders a catalogue of independently deployed games', () => {
     const markup = renderToString(createElement(App));
-
-    expect(markup).toContain('Games');
+    expect(markup).toContain('FREE4TALK APP STORE');
     expect(markup).toContain('Tic-Tac-Toe');
-    expect(markup).toContain('THE COLLECTION');
-    expect(markup).toContain('THIS DEVICE');
+    expect(markup).toContain('independent deployment URL');
+    expect(markup).not.toContain('Tic-Tac-Toe board');
   });
 });
