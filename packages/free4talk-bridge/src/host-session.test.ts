@@ -196,6 +196,83 @@ describe('Free4talk host session', () => {
     expect(session.getSnapshot().me).toEqual({ id: 'owner-new', role: 'OWNER' });
   });
 
+
+  it('returns a game assignment only for a complete, consistent OWNER/GUEST roster', async () => {
+    const { getFree4TalkGameAssignment } = await import('./host-session');
+    const snapshot = {
+      connected: true,
+      ready: true,
+      me: { id: 'guest-1', role: 'GUEST' as const },
+      participants: [
+        { id: 'owner-1', role: 'OWNER' as const },
+        { id: 'guest-1', role: 'GUEST' as const },
+      ],
+      displayMode: 'NORMAL' as const,
+      isOwner: false,
+    };
+
+    expect(getFree4TalkGameAssignment(snapshot)).toEqual({
+      owner: { id: 'owner-1', role: 'OWNER' },
+      guest: { id: 'guest-1', role: 'GUEST' },
+      local: { id: 'guest-1', role: 'GUEST' },
+    });
+    expect(getFree4TalkGameAssignment({ ...snapshot, ready: false })).toBeNull();
+    expect(getFree4TalkGameAssignment({
+      ...snapshot,
+      participants: [{ id: 'owner-1', role: 'OWNER' }],
+    })).toBeNull();
+    expect(getFree4TalkGameAssignment({
+      ...snapshot,
+      participants: [
+        { id: 'owner-1', role: 'OWNER' },
+        { id: 'guest-1', role: 'GUEST' },
+        { id: 'spectator-1', role: 'GUEST' },
+      ],
+    })).toBeNull();
+  });
+
+  it('invalidates the game assignment during participant replacement and role transitions', async () => {
+    const { getFree4TalkGameAssignment } = await import('./host-session');
+    const base = {
+      connected: true,
+      ready: true,
+      me: { id: 'guest-1', role: 'GUEST' as const },
+      participants: [
+        { id: 'owner-1', role: 'OWNER' as const },
+        { id: 'guest-1', role: 'GUEST' as const },
+      ],
+      displayMode: 'NORMAL' as const,
+      isOwner: false,
+    };
+
+    expect(getFree4TalkGameAssignment({
+      ...base,
+      participants: [
+        { id: 'owner-2', role: 'OWNER' },
+        { id: 'guest-1', role: 'GUEST' },
+      ],
+    })).not.toBeNull();
+
+    // A stale local role must not authorize the replacement assignment.
+    expect(getFree4TalkGameAssignment({
+      ...base,
+      participants: [
+        { id: 'owner-1', role: 'GUEST' },
+        { id: 'guest-1', role: 'OWNER' },
+      ],
+    })).toBeNull();
+
+    // A participant promoted to OWNER is not still authorized as GUEST.
+    expect(getFree4TalkGameAssignment({
+      ...base,
+      me: { id: 'guest-1', role: 'OWNER' },
+      participants: [
+        { id: 'owner-1', role: 'OWNER' },
+        { id: 'guest-1', role: 'GUEST' },
+      ],
+    })).toBeNull();
+  });
+
   it('makes connect and disconnect idempotent', () => {
     const harness = createBridgeHarness();
     const session = createFree4TalkHostSession(harness.bridge);
