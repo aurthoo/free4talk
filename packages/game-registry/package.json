@@ -1,0 +1,12 @@
+{
+  "name": "@free4talk/game-registry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@free4talk/game-sdk": "workspace:*"
+  }
+}

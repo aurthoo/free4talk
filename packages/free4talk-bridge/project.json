@@ -1,0 +1,13 @@
+{
+  "name": "free4talk-bridge",
+  "projectType": "library",
+  "sourceRoot": "packages/free4talk-bridge/src",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p packages/free4talk-bridge/tsconfig.json"
+      }
+    }
+  }
+}

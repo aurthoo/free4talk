@@ -1,0 +1,13 @@
+{
+  "name": "multiplayer",
+  "projectType": "library",
+  "sourceRoot": "packages/multiplayer/src",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p packages/multiplayer/tsconfig.json"
+      }
+    }
+  }
+}
