@@ -118,6 +118,7 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
   const listeners = new Set<(next: Free4TalkHostSessionSnapshot) => void>();
   let unsubscribe: (() => void) | null = null;
   let lifecycleGeneration = 0;
+  let ownerDepartureLatched = false;
 
   const publish = (patch: Partial<Free4TalkHostSessionSnapshot>) => {
     const next = { ...snapshot, ...patch };
@@ -151,9 +152,20 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
       }
       case 'PARTICIPANT_LIST': {
         if (!Array.isArray(event.data)) return;
-        const participants = event.data
+        const incoming = event.data
           .map(parseParticipant)
           .filter((participant): participant is Free4TalkParticipant => participant !== null);
+        const hadActiveOwner = snapshot.me?.role === 'GUEST' &&
+          snapshot.participants.some((participant) => participant.role === 'OWNER');
+        const ownerStillPresent = incoming.some((participant) => participant.role === 'OWNER');
+        if (hadActiveOwner && !ownerStillPresent) ownerDepartureLatched = true;
+
+        // Once the authoritative roster reports the OWNER's departure, stale
+        // roster deliveries cannot resurrect that room. A new connection
+        // lifecycle is required before another OWNER can be accepted.
+        const participants = ownerDepartureLatched
+          ? incoming.filter((participant) => participant.id === snapshot.me?.id && participant.role === 'GUEST')
+          : incoming;
         publish({ participants });
         return;
       }
@@ -174,6 +186,7 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
     connect() {
       if (unsubscribe) return;
       const generation = ++lifecycleGeneration;
+      ownerDepartureLatched = false;
       unsubscribe = bridge.subscribe((event) => {
         if (generation !== lifecycleGeneration) return;
         handleEvent(event);
@@ -184,6 +197,7 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
     disconnect() {
       if (!unsubscribe) return;
       lifecycleGeneration += 1;
+      ownerDepartureLatched = false;
       unsubscribe();
       unsubscribe = null;
       bridge.disconnect();
