@@ -1,26 +1,30 @@
-# Free4Talk host integration notes
+# Free4Talk host integration
 
-The host runs the app in an iframe and communicates using `window.postMessage`.
+This package is the only boundary between game code and the Free4Talk iframe host. Games must not access `window.parent` directly.
 
-## Security and lifecycle
+## Verified host contract
 
-- Accept host messages only when `event.source === window.parent`.
-- Require `event.origin === 'https://www.free4talk.com'`.
+The implementation follows the official [Free4Talk Integration Protocol](https://github.com/daoquangphuong/app-store/blob/main/Integration-Protocol.md) and its [demo client](https://github.com/daoquangphuong/app-store/blob/main/src/apps/demo/assets/free4talk.js).
+
+- Parent origin: `https://www.free4talk.com`.
 - Register the message listener before sending `{ cmd: 'READY' }`.
-- Handle `ME`, `PARTICIPANT_LIST`, `DISPLAY_MODE` and `MESSAGE`.
-- `DISPLAY_MODE` can be `NORMAL` or `MINIMIZED`; mute all game audio while minimized.
-- The participant list contains app participants that have sent READY, not necessarily every voice-room participant.
-- Participant IDs are temporary and room-scoped; they are not permanent account identities.
-- The OWNER coordinates shared state. The host does not automatically transfer OWNER if that participant leaves.
+- Initial host messages arrive in this order: `ME`, `PARTICIPANT_LIST`, `DISPLAY_MODE`, then `READY`.
+- Host information is carried in `data`: `ME` is `{ id, role }`, `PARTICIPANT_LIST` is an array of `{ id, role }`, and `DISPLAY_MODE` is `NORMAL` or `MINIMIZED`.
+- Outgoing application messages use `{ cmd: 'MESSAGE', protocol: 'TCP' | 'UDP', to, data }`. A recipient array is serialized as IDs separated by `|`.
+- Incoming application messages use `{ cmd: 'MESSAGE', from, data }`. Trust `from` for sender identity; never trust a sender ID embedded in the application payload.
+- TCP is for reliable, ordered game state. UDP is best-effort and only suitable for disposable updates.
+- Participant IDs are temporary and room-scoped. OWNER departure does not imply automatic ownership transfer.
 
-## Transport guidance
+## Bridge lifecycle
 
-Use reliable TCP messages for game starts, turns, moves, answers and state snapshots. Use UDP only for disposable high-frequency updates such as transient positions. Keep payloads small (roughly 16 KB chunks are a practical boundary in the host guidance).
+Call `connect()` once when the embedded app mounts and `disconnect()` on teardown. `isConnected` means the listener is registered; `isInitialized` becomes true only after the host's initial `READY` message. Do not send app messages before initialization.
 
-## Important implementation gate
+The bridge validates the parent window and exact origin, handles only documented commands, and exposes opaque `data` for domain-level validation. It deliberately does not interpret game payloads.
 
-This scaffold intentionally does not invent the exact `MESSAGE` send envelope. Before implementing `sendReliable` / `sendEphemeral`, compare the current official `Integration-Protocol.md` and its demo app with the bridge adapter. Add protocol fixtures and integration tests from that source. Keep protocol-specific serialization in `free4talk-bridge`; game packages should see only typed game actions.
+## Sending
 
-## Privacy and policy
+Use `sendTcpMessage(to, data)` for moves, answers, starts, and snapshots. Use `sendUdpMessage(to, data)` only for ephemeral high-frequency updates. Both methods return `false` when the bridge is not initialized or recipients are invalid.
 
-Do not add login/registration, collect personal information, fingerprint users or track users across rooms. A random local device identifier may be used for local app preferences, but it is not a verified identity. Respect the App Store no-ads/no-paid-features requirements.
+## Testing
+
+The bridge Vitest suite covers listener ordering, origin/source validation, host initialization, TCP/UDP serialization, recipient validation, and teardown.
