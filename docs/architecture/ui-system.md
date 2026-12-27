@@ -11,9 +11,9 @@
 
 ## Component conventions
 
-The package follows shadcn/ui composition conventions: small composable components, explicit variants, semantic HTML, and caller-provided `className` extension points. The existing `Button`, `Panel`, and `StatusBadge` exports remain compatible.
+The package follows shadcn/ui composition conventions: small composable components, explicit variants, semantic HTML, and caller-provided `className` extension points. Existing `Button`, `Panel`, and `StatusBadge` exports remain compatible.
 
-The `Input` and `Textarea` components preserve native form attributes, support explicit invalid state, and expose `aria-invalid` for assistive technology. Associate visible labels and error/help text in consuming forms using `htmlFor` and `aria-describedby`; controls intentionally do not render implicit labels.
+`Input`, `Textarea`, and `Select` preserve native form attributes and expose invalid state through `aria-invalid`. `Checkbox` and `Radio` are native input controls. `RadioGroup` is a semantic fieldset wrapper; supply a legend and give each radio a shared `name` to retain native grouping, keyboard behavior, and form submission. Associate visible labels and help/error text using `htmlFor` and `aria-describedby`.
 
 The field composition API provides `Field`, `FieldLabel`, `FieldDescription`, and `FieldError`. Keep IDs explicit and connect controls to labels with `htmlFor`; connect help and error copy with `aria-describedby`. `FieldError` is omitted when empty and announces present messages politely through an alert role. The required marker is decorative; native `required` remains the source of form validation semantics.
 
@@ -21,10 +21,10 @@ The `cn()` helper supports conditional class composition without adding a runtim
 
 ## Styling and responsive behavior
 
-The current shared stylesheet owns the stable design tokens and baseline component styles. Keep touch targets at least 44px, preserve visible keyboard focus, respect reduced-motion preferences, and avoid hover-only interactions.
+The shared stylesheet owns stable design tokens and baseline component styles. Keep touch targets at least 44px for interactive surfaces, preserve visible keyboard focus, respect reduced-motion preferences, and avoid hover-only interactions. Native checkbox and radio inputs retain platform keyboard and assistive-technology behavior.
 
 ## Tailwind and shadcn/ui rollout
 
-Tailwind CSS is the target utility styling system. The current commit establishes the shared component API and token boundary first; Tailwind's build plugin and utility generation are a separate dependency change because the repository's frozen Bun lockfile must be regenerated with Bun 1.5.0 rather than hand-edited. Do not introduce CDN-based Tailwind or bypass the frozen lockfile in CI.
+Tailwind CSS is the target utility styling system. The current commit establishes the shared component API and token boundary first; Tailwind's build plugin and utility generation are a separate dependency change because the frozen Bun lockfile must be regenerated with Bun 1.5.0 rather than hand-edited. Do not introduce CDN-based Tailwind or bypass the frozen lockfile in CI.
 
 When the lockfile can be regenerated, add Tailwind to the workspace toolchain, scan both `apps/**/src` and `packages/**/src`, and layer utility classes over the shared token system. Add Radix primitives only when an accessible interactive component needs them; do not add the entire Radix set pre-emptively.
