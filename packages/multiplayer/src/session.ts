@@ -95,10 +95,17 @@ export function createAuthoritativeSession<TState, TAction>(
     snapshotRequestTimer = null;
   };
 
-  const sendSnapshotRequest = () => options.transport.sendReliable(
-    createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
-    [snapshot.ownerId],
-  );
+  const sendSnapshotRequest = () => {
+    if (disposed) return false;
+    try {
+      return options.transport.sendReliable(
+        createEnvelope(SNAPSHOT_REQUEST_MESSAGE, { knownRevision: snapshot.revision }),
+        [snapshot.ownerId],
+      );
+    } catch {
+      return false;
+    }
+  };
 
   const scheduleSnapshotRequestRetry = () => {
     clearSnapshotRequestTimer();
@@ -111,7 +118,7 @@ export function createAuthoritativeSession<TState, TAction>(
         publishSynchronization();
         return;
       }
-      if (!sendSnapshotRequest()) {\n        if (disposed) return;
+      if (!sendSnapshotRequest()) {\n        if (disposed) return;\n   if (disposed) return;
           options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
         awaitingSnapshot = false;
         publishSynchronization();
