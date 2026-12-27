@@ -132,14 +132,29 @@ export function useFree4TalkTicTacToeSession(
           typeof request.requestId !== 'string' ||
           !request.requestId.trim()
         ) return;
-        bridge.sendTcpMessage(guest.id, {
-          kind: TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
-          type: 'RESPONSE',
-          requestId: request.requestId,
-          ownerId: owner.id,
-          guestId: guest.id,
-          sessionId,
-        });
+        try {
+          const sent = bridge.sendTcpMessage(guest.id, {
+            kind: TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND,
+            type: 'RESPONSE',
+            requestId: request.requestId,
+            ownerId: owner.id,
+            guestId: guest.id,
+            sessionId,
+          });
+          if (!sent) {
+            diagnosticReporter.report({
+              code: 'transport.send_failed',
+              level: 'warning',
+              details: { reason: 'bootstrap_response' },
+            });
+          }
+        } catch {
+          diagnosticReporter.report({
+            code: 'transport.send_failed',
+            level: 'warning',
+            details: { reason: 'bootstrap_response' },
+          });
+        }
       });
       createSession(sessionId);
     } else {
@@ -148,7 +163,26 @@ export function useFree4TalkTicTacToeSession(
       // bootstrap messages from a previous room cannot initialize this session.
       const requestId = createTicTacToeRoomSessionId('bootstrap-request');
       const request = createTicTacToeBootstrapRequest(requestId, owner.id, guest.id);
-      const sendRequest = () => bridge.sendTcpMessage(owner.id, request);
+      const sendRequest = () => {
+        try {
+          const sent = bridge.sendTcpMessage(owner.id, request);
+          if (!sent) {
+            diagnosticReporter.report({
+              code: 'transport.send_failed',
+              level: 'warning',
+              details: { reason: 'bootstrap_request' },
+            });
+          }
+          return sent;
+        } catch {
+          diagnosticReporter.report({
+            code: 'transport.send_failed',
+            level: 'warning',
+            details: { reason: 'bootstrap_request' },
+          });
+          return false;
+        }
+      };
       unsubscribeBootstrap = bridge.subscribe((event) => {
         // Unsubscription cannot cancel callbacks already queued by the host bridge.
         // The active guard prevents delayed responses from reviving a departed room.
