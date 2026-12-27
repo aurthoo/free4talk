@@ -34,12 +34,16 @@ const isAction = (value: unknown): value is Action =>
   typeof value === 'object' && value !== null &&
   'amount' in value && typeof value.amount === 'number' && Number.isFinite(value.amount);
 
+const isState = (value: unknown): value is State =>
+  typeof value === 'object' && value !== null &&
+  'count' in value && typeof value.count === 'number' && Number.isFinite(value.count);
+
 describe('authoritative multiplayer session', () => {
   it('validates, reduces and broadcasts actions at the OWNER', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
-      isAction, isState: (value): value is State => typeof value === 'object' && value !== null && 'count' in value && typeof value.count === 'number', validateAction: (_state, action) => action.amount > 0,
+      isAction, isState, validateAction: (_state, action) => action.amount > 0,
       reduce: (state, action) => ({ count: state.count + action.amount }),
       now: () => 123, createMessageId: (sequence) => `owner:${sequence}`,
     });
@@ -54,7 +58,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
-      isAction, validateAction: () => true,
+      isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     session.dispatch({ amount: 1 });
@@ -83,12 +87,14 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'guest', transport: h.transport,
-      isAction, validateAction: () => true,
+      isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 5 } }, 'owner'));
-    h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 1), state: { count: 3 } }, 'owner'));
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 1), state: { count: 3 } }, 'owner'), sequence: 2 });
     h.emit(makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('attacker', 3), state: { count: 99 } }, 'attacker'));
+    expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 5 } });
+    h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 3), state: { count: 'invalid' } }, 'owner'), sequence: 3 });
     expect(session.getSnapshot()).toEqual({ ...makeSnapshot('owner', 2), state: { count: 5 } });
   });
 
@@ -96,7 +102,7 @@ describe('authoritative multiplayer session', () => {
     const h = createTransport();
     const session = createAuthoritativeSession<State, Action>({
       initialSnapshot: makeSnapshot('owner'), localPlayerId: 'owner', transport: h.transport,
-      isAction, validateAction: () => true,
+      isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     const listener = vi.fn();
