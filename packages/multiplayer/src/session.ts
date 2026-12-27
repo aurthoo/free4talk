@@ -118,8 +118,9 @@ export function createAuthoritativeSession<TState, TAction>(
         publishSynchronization();
         return;
       }
-      if (!sendSnapshotRequest()) {\n        if (disposed) return;\n   if (disposed) return;
-          options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
+      if (!sendSnapshotRequest()) {
+        if (disposed) return;
+        options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
         awaitingSnapshot = false;
         publishSynchronization();
         return;
