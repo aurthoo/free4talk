@@ -150,6 +150,70 @@ test('two independent Free4Talk clients synchronize authorized moves', async ({ 
   }
 });
 
+
+test('a reconnected guest recovers the live game and completes rematch decisions', async ({ browser }) => {
+  const roster: Participant[] = [
+    { id: 'owner-1', role: 'OWNER' },
+    { id: 'guest-1', role: 'GUEST' },
+  ];
+  const owner = await createHostClient(browser, 'owner-1', 'OWNER', roster);
+  let guest = await createHostClient(browser, 'guest-1', 'GUEST', roster);
+  owner.connectPeer(guest);
+  guest.connectPeer(owner);
+
+  try {
+    const ownerGame = owner.page.frameLocator('iframe');
+    let guestGame = guest.page.frameLocator('iframe');
+
+    await expect(ownerGame.getByRole('status')).toContainText('Multiplayer ready');
+    await expect(guestGame.getByRole('status')).toContainText('Multiplayer ready');
+
+    await ownerGame.getByRole('button', { name: 'Cell 1: empty' }).click();
+    await expect(guestGame.getByRole('button', { name: 'Cell 1: X' })).toBeVisible();
+    await guestGame.getByRole('button', { name: 'Cell 4: empty' }).click();
+    await expect(ownerGame.getByRole('button', { name: 'Cell 4: O' })).toBeVisible();
+
+    // Simulate a browser disconnect, then reconnect the same host participant
+    // with a fresh client context. The OWNER retains the authoritative session.
+    await guest.close();
+    guest = await createHostClient(browser, 'guest-1', 'GUEST', roster);
+    owner.connectPeer(guest);
+    guest.connectPeer(owner);
+    guestGame = guest.page.frameLocator('iframe');
+
+    await expect(guestGame.getByRole('status')).toContainText('Multiplayer ready');
+    await expect(guestGame.getByRole('button', { name: 'Cell 1: X' })).toBeVisible();
+    await expect(guestGame.getByRole('button', { name: 'Cell 4: O' })).toBeVisible();
+
+    await ownerGame.getByRole('button', { name: 'Cell 2: empty' }).click();
+    await guestGame.getByRole('button', { name: 'Cell 5: empty' }).click();
+    await ownerGame.getByRole('button', { name: 'Cell 3: empty' }).click();
+    await expect(guestGame.getByRole('button', { name: 'Cell 3: X' })).toBeVisible();
+
+    // A declined request must leave the completed board intact.
+    await ownerGame.getByRole('button', { name: 'Request rematch' }).click();
+    await expect(guestGame.getByRole('button', { name: 'Accept rematch' })).toBeVisible();
+    await guestGame.getByRole('button', { name: 'Decline' }).click();
+    await expect(ownerGame.getByRole('button', { name: 'Request rematch' })).toBeVisible();
+    await expect(ownerGame.getByRole('button', { name: 'Cell 1: X' })).toBeVisible();
+
+    // The requester can cancel a pending rematch without resetting the game.
+    await guestGame.getByRole('button', { name: 'Request rematch' }).click();
+    await expect(ownerGame.getByRole('button', { name: 'Cancel request' })).toBeVisible();
+    await ownerGame.getByRole('button', { name: 'Cancel request' }).click();
+    await expect(guestGame.getByRole('button', { name: 'Request rematch' })).toBeVisible();
+
+    // Only an explicit acceptance starts the next round.
+    await ownerGame.getByRole('button', { name: 'Request rematch' }).click();
+    await guestGame.getByRole('button', { name: 'Accept rematch' }).click();
+    await expect(ownerGame.getByRole('button', { name: 'Cell 1: empty' })).toBeEnabled();
+    await expect(guestGame.getByRole('button', { name: 'Cell 1: empty' })).toBeDisabled();
+  } finally {
+    await owner.close();
+    await guest.close();
+  }
+});
+
 test('a spectator without a host-authorized player assignment cannot make moves', async ({ browser }) => {
   const roster: Participant[] = [
     { id: 'owner-1', role: 'OWNER' },
