@@ -21,6 +21,10 @@ Call `connect()` once when the embedded app mounts and `disconnect()` on teardow
 
 The bridge validates the parent window and exact origin, handles only documented commands, and exposes opaque `data` for domain-level validation. It deliberately does not interpret game payloads.
 
+## Host session manager
+
+Use `createFree4TalkHostSession(bridge)` as the application-facing lifecycle store. It subscribes before connecting, tracks the latest `ME`, `PARTICIPANT_LIST`, and `DISPLAY_MODE` values, and marks the session ready only after the host sends its inbound `READY`. Participant records are validated against the documented `OWNER` and `GUEST` roles; malformed updates are ignored. Subscribe to immutable snapshots for UI state and call `disconnect()` during teardown. The manager does not infer participant names, promote a new OWNER, or treat voice-room members as app-session participants.
+
 ## Sending
 
 Use `sendTcpMessage(to, data)` for moves, answers, starts, and snapshots. Use `sendUdpMessage(to, data)` only for ephemeral high-frequency updates. Both methods return `false` when the bridge is not initialized or recipients are invalid.
