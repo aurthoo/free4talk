@@ -10,7 +10,7 @@ type RelayMessage = { from: string; to: string; data: unknown };
 interface HostClient {
   id: string;
   page: Page;
-  setParticipants(participants: Participant[]): Promise<void>;
+  connectPeer(peer: HostClient): void;
   close(): Promise<void>;
 }
 
@@ -61,11 +61,11 @@ async function createHostClient(
 ): Promise<HostClient> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  let peer: HostClient | null = null;
+  let peerClient: HostClient | null = null;
 
   await page.exposeBinding('relayGameMessage', async (_source, message: RelayMessage) => {
-    if (!peer || !message.to.split('|').includes(peer.id)) return;
-    await peer.page.evaluate((incoming) => {
+    if (!peerClient || !message.to.split('|').includes(peerClient.id)) return;
+    await peerClient.page.evaluate((incoming) => {
       const hostWindow = window as Window & {
         __sendHost?: (event: unknown) => void;
       };
@@ -96,27 +96,9 @@ async function createHostClient(
   return {
     id,
     page,
-    setParticipants: async (nextParticipants) => {
-      await page.evaluate((roster) => {
-        const hostWindow = window as Window & {
-          __setHostState?: (identity: Participant, participants: Participant[]) => void;
-          __hostIdentity?: Participant;
-        };
-        const currentIdentity = (window as Window & { __hostIdentity?: Participant }).__hostIdentity;
-        if (currentIdentity) hostWindow.__setHostState?.(currentIdentity, roster);
-      }, nextParticipants);
-    },
+    connectPeer: (peer) => { peerClient = peer; },
     close: async () => context.close(),
   };
-}
-
-function setPeer(client: HostClient, peer: HostClient) {
-  return client.page.evaluate(() => {
-    // The peer is wired by the binding callback in the test process.
-    return true;
-  }).then(() => {
-    (client as HostClient & { peer?: HostClient }).peer = peer;
-  });
 }
 
 test('two independent Free4Talk clients synchronize authorized moves', async ({ browser }) => {
@@ -126,8 +108,8 @@ test('two independent Free4Talk clients synchronize authorized moves', async ({ 
   ];
   const owner = await createHostClient(browser, 'owner-1', 'OWNER', roster);
   const guest = await createHostClient(browser, 'guest-1', 'GUEST', roster);
-  (owner as HostClient & { peer?: HostClient }).peer = guest;
-  (guest as HostClient & { peer?: HostClient }).peer = owner;
+  owner.connectPeer(guest);
+  guest.connectPeer(owner);
 
   try {
     const ownerGame = owner.page.frameLocator('iframe');
