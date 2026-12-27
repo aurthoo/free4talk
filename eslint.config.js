@@ -34,6 +34,8 @@ export default [
         HTMLButtonElement: 'readonly',
         HTMLElement: 'readonly',
         HTMLSpanElement: 'readonly',
+        DeviceOrientationEvent: 'readonly',
+        DeviceMotionEvent: 'readonly',
       },
     },
   },
