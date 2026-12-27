@@ -36,12 +36,12 @@ The command stops at the first failure and returns a non-zero exit code.
 
 ## Responsive browser tests
 
-The GitHub Actions workflow runs a separate Playwright Chromium job after quality checks. It covers narrow phone, standard phone, tablet, laptop, and desktop viewport widths and checks for horizontal overflow.
+The GitHub Actions workflow runs a separate Playwright browser job after quality checks. It covers Chromium, Firefox, and WebKit on desktop, plus Pixel 7 and iPhone 13 mobile emulation. The viewport suite checks narrow phone, standard phone, tablet, laptop, and desktop widths for horizontal overflow.
 
-Install the browser once on a local machine:
+Install the supported browser engines once on a local machine:
 
 ```sh
-bunx playwright install chromium
+bunx playwright install
 ```
 
 Run the browser suite:
