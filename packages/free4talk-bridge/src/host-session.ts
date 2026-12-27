@@ -67,10 +67,6 @@ export function getFree4TalkRoomStatus(
   if (!localParticipant) return 'rejoining';
 
   const owner = snapshot.participants.find((participant) => participant.role === 'OWNER');
-  if (snapshot.me.role === 'GUEST' && (!owner || owner.id !== snapshot.me.id && owner.id !== snapshot.participants.find((p) => p.role === 'OWNER')?.id)) {
-    return 'owner-left';
-  }
-
   if (snapshot.me.role === 'GUEST' && !owner) return 'owner-left';
   if (snapshot.me.role === 'OWNER' && !snapshot.participants.some((p) => p.role === 'GUEST')) {
     return 'waiting-for-opponent';
