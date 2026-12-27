@@ -115,7 +115,7 @@ describe('authoritative multiplayer session', () => {
       reduce: (state, action) => ({ count: state.count + action.amount }),
     });
     const guest = createAuthoritativeSession<State, Action>({
-      initialSnapshot: makeSnapshot('owner', 7),
+      initialSnapshot: makeSnapshot('owner', 3),
       localPlayerId: 'guest', transport: guestHarness.transport,
       isAction, isState, validateAction: () => true,
       reduce: (state, action) => ({ count: state.count + action.amount }),
@@ -124,7 +124,7 @@ describe('authoritative multiplayer session', () => {
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     const request = guestHarness.sendReliable.mock.calls[0]?.[0];
-    expect(request).toMatchObject({ type: 'SESSION_SNAPSHOT_REQUEST', payload: { knownRevision: 7 } });
+    expect(request).toMatchObject({ type: 'SESSION_SNAPSHOT_REQUEST', payload: { knownRevision: 3 } });
 
     ownerHarness.emit(makeEnvelope('SESSION_SNAPSHOT_REQUEST', { knownRevision: 7 }, 'guest'));
     const response = ownerHarness.sendReliable.mock.calls[0]?.[0];
