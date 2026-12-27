@@ -41,6 +41,7 @@ export function useFree4TalkTicTacToeSession(
 ) {
   const [view, setView] = useState<SessionView | null>(null);
   const [isSynchronizing, setIsSynchronizing] = useState(false);
+  const [isBootstrapping, setIsBootstrapping] = useState(false);
   const participantKey = useMemo(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
     [host.participants],
@@ -49,6 +50,7 @@ export function useFree4TalkTicTacToeSession(
   useEffect(() => {
     setView(null);
     setIsSynchronizing(false);
+    setIsBootstrapping(false);
     if (!host.connected || !host.ready || !host.me) return;
 
     const owner = host.participants.find((participant) => participant.role === 'OWNER');
@@ -90,6 +92,7 @@ export function useFree4TalkTicTacToeSession(
         reduce: reduceTicTacToeMultiplayerState,
       });
       createdSession = session;
+      setIsBootstrapping(false);
       setView({ snapshot: session.getSnapshot(), session });
       setIsSynchronizing(session.isSynchronizing());
       unsubscribeSynchronization = session.subscribeSynchronization(setIsSynchronizing);
@@ -125,6 +128,7 @@ export function useFree4TalkTicTacToeSession(
       });
       createSession(sessionId);
     } else {
+      setIsBootstrapping(true);
       // A nonce binds the response to this exact guest lifecycle, so delayed
       // bootstrap messages from a previous room cannot initialize this session.
       const requestId = createTicTacToeRoomSessionId('bootstrap-request');
@@ -154,6 +158,7 @@ export function useFree4TalkTicTacToeSession(
         if (attempts >= 10) {
           if (bootstrapTimer !== null) clearInterval(bootstrapTimer);
           bootstrapTimer = null;
+          setIsBootstrapping(false);
           return;
         }
         attempts += 1;
@@ -164,6 +169,7 @@ export function useFree4TalkTicTacToeSession(
     return () => {
       active = false;
       if (bootstrapTimer !== null) clearInterval(bootstrapTimer);
+      setIsBootstrapping(false);
       unsubscribeBootstrap?.();
       unsubscribeSession?.();
       unsubscribeSynchronization?.();
@@ -181,5 +187,6 @@ export function useFree4TalkTicTacToeSession(
     retrySynchronization: () => view?.session.requestSnapshot() ?? false,
     isReady: view !== null && view.session.isSynchronized(),
     isSynchronizing,
+    isBootstrapping,
   };
 }
