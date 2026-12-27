@@ -32,3 +32,13 @@ export { cn, type ClassValue, type ClassArray, type ClassDictionary } from './li
 export { Tooltip, type TooltipProps } from './components/Tooltip';
 
 export { DropdownMenu, type DropdownMenuProps, type DropdownMenuItem } from './components/DropdownMenu';
+
+export {
+  Alert,
+  AlertTitle,
+  AlertDescription,
+  type AlertProps,
+  type AlertVariant,
+  type AlertTitleProps,
+  type AlertDescriptionProps,
+} from './components/Alert';
