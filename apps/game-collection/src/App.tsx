@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
 import { createFree4TalkBridge } from '@free4talk/free4talk-bridge';
 import { gameCatalog } from '@free4talk/game-registry';
+import { Button, Panel, StatusBadge } from '@free4talk/ui';
+import { useDeviceCapabilities } from '@free4talk/device-capabilities';
 import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
 
 export function App() {
   const [hostStatus, setHostStatus] = useState('Standalone preview');
   const [state, setState] = useState<TicTacToeState>(() => createInitialState());
+  const device = useDeviceCapabilities();
 
   useEffect(() => {
     const bridge = createFree4TalkBridge({
       onEvent(event) {
         if (event.cmd === 'ME') setHostStatus('Connected to Free4Talk');
-        if (event.cmd === 'DISPLAY_MODE' && event.raw !== undefined) {
-          // Audio lifecycle hooks belong here when a game adds sound.
-        }
       },
       onProtocolWarning(message) {
         console.warn('[Free4Talk bridge]', message);
@@ -25,63 +25,81 @@ export function App() {
 
   const play = (index: number) => {
     setState((current) => playMove(current, index));
+    if (device.vibration) device.vibrate(8);
   };
   const reset = () => setState(createInitialState());
 
   return (
     <main className="shell">
       <header className="topbar">
-        <div>
-          <p className="eyebrow">FREE4TALK APP STORE</p>
-          <h1>Games</h1>
-          <p className="muted">A shared home for quick games and room activities.</p>
+        <div className="brand-lockup">
+          <span className="brand-mark" aria-hidden="true">F</span>
+          <div>
+            <p className="eyebrow">FREE4TALK APP STORE</p>
+            <h1>Games</h1>
+            <p className="muted intro">Small games. Shared moments. One room.</p>
+          </div>
         </div>
-        <span className="connection">{hostStatus}</span>
+        <StatusBadge tone={hostStatus === 'Connected to Free4Talk' ? 'positive' : 'neutral'} role="status">
+          <span className="status-dot" aria-hidden="true" />
+          {hostStatus}
+        </StatusBadge>
       </header>
 
       <section className="catalog" aria-label="Game catalogue">
-        <article className="game-card">
+        <Panel as="article" className="game-card">
           <div className="card-heading">
             <div>
-              <span className="category">BOARD · 2 PLAYERS</span>
+              <span className="category">BOARD GAME · 2 PLAYERS</span>
               <h2>Tic-Tac-Toe</h2>
             </div>
-            <span className="tag">Demo game</span>
+            <span className="tag">Featured</span>
           </div>
-          <p className="muted">The first example of a game package using shared game contracts.</p>
+          <p className="muted">A quick classic to play together while you talk.</p>
           <div className="board" role="group" aria-label="Tic-Tac-Toe board">
             {state.board.map((cell, index) => (
               <button
-                className="cell"
+                className={`cell${cell ? ` cell--${cell.toLowerCase()}` : ''}`}
                 key={index}
                 type="button"
                 aria-label={`Cell ${index + 1}${cell ? `: ${cell}` : ': empty'}`}
                 disabled={Boolean(cell) || state.status !== 'playing'}
                 onClick={() => play(index)}
               >
-                {cell ?? ''}
+                {cell ?? <span className="cell-hint" aria-hidden="true">{index + 1}</span>}
               </button>
             ))}
           </div>
           <div className="game-footer">
-            <strong aria-live="polite">
-              {state.status === 'won' ? `${state.winner} wins` : state.status === 'draw' ? 'Draw' : `${state.nextPlayer}'s turn`}
+            <strong className="turn-status" aria-live="polite">
+              {state.status === 'won' ? `${state.winner} wins` : state.status === 'draw' ? 'It is a draw' : `${state.nextPlayer}’s turn`}
             </strong>
-            <button className="secondary-button" type="button" onClick={reset}>New game</button>
+            <Button variant="secondary" onClick={reset}>New game</Button>
           </div>
-        </article>
-        <aside className="info-card">
-          <span className="category">COLLECTION</span>
+        </Panel>
+
+        <Panel as="aside" className="info-card">
+          <span className="category">THE COLLECTION</span>
           <h2>{gameCatalog.length} game registered</h2>
-          <p className="muted">Games are added as independent workspace packages and discovered through the shared registry.</p>
-          <ul>
-            <li>Single-player and multiplayer capabilities</li>
-            <li>Touch-first responsive UI</li>
-            <li>Host integration kept outside game rules</li>
+          <p className="muted">Each game is an independent package, built on shared contracts and common interaction patterns.</p>
+          <ul className="feature-list">
+            <li><span aria-hidden="true">✓</span> Solo and multiplayer-ready foundations</li>
+            <li><span aria-hidden="true">✓</span> Touch, mouse, and keyboard controls</li>
+            <li><span aria-hidden="true">✓</span> Responsive layouts and accessible controls</li>
+            <li><span aria-hidden="true">✓</span> Host integration separated from game rules</li>
           </ul>
-        </aside>
+          <div className="device-summary" aria-label="Device capabilities">
+            <span className="category">THIS DEVICE</span>
+            <div className="device-chips">
+              <span>{device.touch ? 'Touch enabled' : 'Pointer input'}</span>
+              <span>{device.orientation}</span>
+              <span>{device.online ? 'Online' : 'Offline'}</span>
+            </div>
+            {device.reducedMotion && <p className="muted small-note">Reduced motion preference is enabled.</p>}
+          </div>
+        </Panel>
       </section>
-      <footer className="footer">Early scaffold · Multiplayer transport is not enabled yet.</footer>
+      <footer className="footer">Designed for phones, tablets, laptops, and desktop screens.</footer>
     </main>
   );
 }
