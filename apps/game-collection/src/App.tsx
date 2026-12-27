@@ -1,27 +1,19 @@
-import { useEffect, useState } from 'react';
-import { createFree4TalkBridge } from '@free4talk/free4talk-bridge';
+import { useState } from 'react';
+import { useFree4TalkHostSession } from './hooks/useFree4TalkHostSession';
 import { gameCatalog } from '@free4talk/game-registry';
 import { Button, Panel, StatusBadge } from '@free4talk/ui';
 import { useDeviceCapabilities } from '@free4talk/device-capabilities';
 import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
 
 export function App() {
-  const [hostStatus, setHostStatus] = useState('Standalone preview');
   const [state, setState] = useState<TicTacToeState>(() => createInitialState());
   const device = useDeviceCapabilities();
-
-  useEffect(() => {
-    const bridge = createFree4TalkBridge({
-      onEvent(event) {
-        if (event.cmd === 'ME') setHostStatus('Connected to Free4Talk');
-      },
-      onProtocolWarning(message) {
-        console.warn('[Free4Talk bridge]', message);
-      },
-    });
-    bridge.connect();
-    return () => bridge.disconnect();
-  }, []);
+  const host = useFree4TalkHostSession();
+  const hostStatus = host.ready
+    ? 'Connected to Free4Talk'
+    : host.connected
+      ? 'Connecting to Free4Talk'
+      : 'Standalone preview';
 
   const play = (index: number) => {
     setState((current) => playMove(current, index));
@@ -40,7 +32,7 @@ export function App() {
             <p className="muted intro">Small games. Shared moments. One room.</p>
           </div>
         </div>
-        <StatusBadge tone={hostStatus === 'Connected to Free4Talk' ? 'positive' : 'neutral'} role="status">
+        <StatusBadge tone={host.ready ? 'positive' : 'neutral'} role="status">
           <span className="status-dot" aria-hidden="true" />
           {hostStatus}
         </StatusBadge>
