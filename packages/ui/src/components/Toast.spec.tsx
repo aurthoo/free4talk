@@ -17,7 +17,7 @@ describe('shared toast notifications', () => {
 
   it('supports responsive viewport placement and caller classes', () => {
     const markup = renderToString(
-      createElement(ToastProvider, { position: 'top-center', className: 'room-notifications' }, 'Room'),
+      createElement(ToastProvider, { position: 'top-center', className: 'room-notifications', children: 'Room' }),
     );
 
     expect(markup).toContain('f4t-toast-viewport--top-center');
