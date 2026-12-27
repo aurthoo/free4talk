@@ -150,7 +150,7 @@ describe('authoritative multiplayer session', () => {
     expect(guest.isSynchronized()).toBe(false);
     expect(guest.requestSnapshot()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 2), state: { count: 2 } }, 'owner'), sequence: 2 });
-    expect(guest.getSnapshot()).toEqual(makeSnapshot('owner', 3));
+    expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 3), state: { count: 3 } });
     expect(guest.isSynchronizing()).toBe(true);
     h.emit({ ...makeEnvelope('SESSION_SNAPSHOT', { ...makeSnapshot('owner', 4), state: { count: 4 } }, 'owner'), sequence: 3 });
     expect(guest.getSnapshot()).toEqual({ ...makeSnapshot('owner', 4), state: { count: 4 } });
