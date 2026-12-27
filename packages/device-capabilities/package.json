@@ -1,0 +1,8 @@
+{
+  "name": "@free4talk/device-capabilities",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "react": "^19.0.0" }
+}
