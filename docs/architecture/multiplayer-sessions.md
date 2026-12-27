@@ -33,6 +33,10 @@ Provide a runtime type guard for both actions and state. The action validator mu
 
 The transport recipient provider should return current Free4Talk app-participant IDs, not every voice-room participant. The adapter excludes the local participant and de-duplicates recipients.
 
+## Tic-Tac-Toe integration
+
+The game package exposes a separate `./multiplayer` entry point so room-specific rules stay out of the base board implementation. The OWNER is assigned X and the sole GUEST is assigned O. Each move includes only a cell index; the authenticated Free4Talk `from` identity is used by the OWNER to validate whose turn it is. The game collection creates a room-scoped session only after the host is ready and exactly one OWNER plus one GUEST are present. Until then, the embedded board is read-only and displays a waiting state. Standalone preview continues to use local-only rules. Multiplayer reset/rematch and automatic recovery are intentionally not enabled until they have explicit synchronized actions.
+
 ## Ownership and recovery
 
 The OWNER is the room-level application authority for the life of the session, not a trusted server. Validation prevents ordinary clients from applying unapproved transitions, but a malicious or compromised OWNER client can still forge snapshots. This model is suitable for casual room games, not adversarial or high-stakes play. If the OWNER leaves, the coordinator does not silently elect another participant because the host does not guarantee OWNER transfer. The app must show a waiting/restart state or use a separately designed, explicit recovery protocol. Reconnection and snapshot request/response are follow-up work; this coordinator currently accepts newer OWNER snapshots but does not persist or recover state independently.
