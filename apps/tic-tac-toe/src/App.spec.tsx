@@ -148,4 +148,49 @@ describe('Tic-Tac-Toe application', () => {
     expect(guestMark).toBeLessThan(ownerProfile);
     expect(ownerProfile).toBeLessThan(ownerMark);
   });
+
+  it('clears player turn claims when the multiplayer game has finished', () => {
+    hookMocks.useHostSession.mockReturnValue({
+      bridge: {},
+      snapshot: {
+        connected: true,
+        ready: true,
+        me: { id: 'guest-1', role: 'GUEST' },
+        participants: [
+          { id: 'owner-1', role: 'OWNER' },
+          { id: 'guest-1', role: 'GUEST' },
+        ],
+        displayMode: 'NORMAL',
+        isOwner: false,
+      },
+    });
+    hookMocks.useMultiplayerSession.mockReturnValue({
+      snapshot: {
+        state: {
+          game: {
+            board: ['X', 'X', 'X', 'O', 'O', null, null, null, null],
+            nextPlayer: 'O',
+            status: 'won',
+            winner: 'X',
+          },
+          players: { X: 'owner-1', O: 'guest-1' },
+        },
+      },
+      isReady: true,
+      isBootstrapping: false,
+      bootstrapFailed: false,
+      isSynchronizing: false,
+      dispatch: vi.fn(),
+      retrySynchronization: vi.fn(),
+      retryBootstrap: vi.fn(),
+      diagnostics: [],
+      clearDiagnostics: vi.fn(),
+    });
+
+    const markup = renderToString(createElement(App));
+    // X won: neither card may claim the turn after the game ends.
+    expect(markup).toContain('X wins');
+    expect(markup).not.toContain('Your turn');
+    expect(markup).not.toContain('aria-current="step"');
+  });
 });

@@ -66,7 +66,9 @@ export function App() {
       : null;
 
   const playerStatus =
-    multiplayer.isReady && localMark ? getPlayerStatus(localMark, state.nextPlayer) : null;
+    multiplayer.isReady && localMark
+      ? getPlayerStatus(localMark, state.nextPlayer, state.status)
+      : null;
   const playerProfiles =
     playerStatus && multiplayerSnapshot
       ? playerStatus.map((player) => ({
