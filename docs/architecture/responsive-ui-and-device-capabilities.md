@@ -5,7 +5,7 @@ The collection uses shared workspace packages so every game inherits the same in
 ## Shared packages
 
 - `@free4talk/ui`: accessible button, panel, and status primitives plus shared design tokens.
-- `@free4talk/device-capabilities`: feature detection for touch/coarse pointer, orientation, reduced motion, standalone display mode, online state, vibration, and optional motion-sensor permission.
+- `@free4talk/device-capabilities`: feature detection for touch/coarse pointer, orientation, reduced motion, standalone display mode, online state, vibration, and optional motion-sensor permission/subscriptions.
 
 ## Responsive design rules
 
@@ -20,13 +20,13 @@ The collection uses shared workspace packages so every game inherits the same in
 
 ## Device and sensor policy
 
-Capability detection is not the same as permission. Vibration is only triggered by a direct gameplay interaction. Motion sensors are not started automatically: call `requestMotionPermission()` from an explicit user gesture, explain why the feature is needed, and provide a non-sensor fallback. Do not collect or transmit sensor readings unless a game has a clear user-facing need and an explicit privacy review.
+Capability detection is not the same as permission. Vibration is only triggered by a direct gameplay interaction. Motion sensors are not started automatically: call `requestMotionPermission()` from an explicit user gesture, explain why the feature is needed, and provide a non-sensor fallback. Once permission is granted, games can use `subscribeToDeviceOrientation()` or `subscribeToDeviceMotion()`; both return cleanup functions and expose local readings only. Stop subscriptions when the game is paused, hidden, or unmounted. Do not collect or transmit sensor readings unless a game has a clear user-facing need and an explicit privacy review.
 
 Orientation is informational only. Games must remain usable in either orientation; do not force screen rotation.
 
 ## Browser compatibility
 
-Use progressive enhancement and feature detection rather than user-agent sniffing. Unsupported APIs return a safe fallback. Re-check capabilities on resize, orientation changes, online/offline events, and media-query changes. Test current Safari on iOS, Chrome on Android, Firefox, and Chromium-based desktop browsers.
+Use progressive enhancement and feature detection rather than user-agent sniffing. Unsupported APIs return a safe fallback. Re-check capabilities on resize, orientation changes, online/offline events, and media-query changes. Playwright runs responsive checks on Chromium, Firefox, and WebKit desktop projects, plus Pixel 7 and iPhone 13 mobile emulation. Physical-device validation is still required before release for touch ergonomics, Safari permission prompts, and embedded Free4Talk webview behavior.
 
 ## Game author checklist
 
