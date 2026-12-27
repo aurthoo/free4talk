@@ -73,3 +73,7 @@ The bridge clears its cached participant roster whenever the host-authenticated 
 This is client-side lifecycle validation against the host-authenticated participant list. The host remains the source of identity/role truth; embedded game messages cannot change the assignment. Automated bridge tests cover participant replacement, same-ID role changes, stale local roles, incomplete rosters, and extra participants.
 
 The Tic-Tac-Toe React hook also tags each mounted session view with the exact host/roster assignment key. During render, it hides any view whose key no longer matches the current validated assignment, before the replacement effect cleanup/setup runs. This closes the stale-render window in which an old board could otherwise remain briefly interactive while React processes a participant or role change.
+
+## OWNER departure during an active game
+
+When the host roster removes the OWNER while the local GUEST remains present, the validated game assignment becomes null immediately. The Tic-Tac-Toe hook hides the previous session view, its effect disposes the old transport/session subscriptions, and the app disables board actions while displaying the existing `owner-left` recovery state. No client-side OWNER election is attempted: a replacement OWNER must be assigned by Free4Talk, after which a fresh, validated assignment and room-generation bootstrap establish the next session. A bridge regression test verifies both assignment invalidation and the `owner-left` status for an in-progress room.
