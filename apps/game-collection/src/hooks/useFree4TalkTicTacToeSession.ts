@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Free4TalkHostEvent, Free4TalkHostSessionSnapshot } from '@free4talk/free4talk-bridge';
 import {
   createAuthoritativeSession,
@@ -33,14 +33,13 @@ export function useFree4TalkTicTacToeSession(
 ) {
   const [view, setView] = useState<SessionView | null>(null);
   const [isSynchronizing, setIsSynchronizing] = useState(false);
-  const cachedSnapshot = useRef<{ key: string; snapshot: SessionSnapshot<TicTacToeMultiplayerState> } | null>(null);
   const participantKey = useMemo(
     () => host.participants.map(({ id, role }) => `${id}:${role}`).sort().join('|'),
     [host.participants],
   );
 
   useEffect(() => {
-    if (!host.ready || !host.me) {
+    if (!host.connected || !host.ready || !host.me) {
       setView(null);
       setIsSynchronizing(false);
       return;
@@ -48,7 +47,10 @@ export function useFree4TalkTicTacToeSession(
 
     const owner = host.participants.find((participant) => participant.role === 'OWNER');
     const guest = host.participants.find((participant) => participant.role === 'GUEST');
-    if (!owner || !guest || owner.id === guest.id || host.participants.length !== 2) {
+    const meIsAssignedParticipant = host.participants.some(
+      (participant) => participant.id === host.me?.id && participant.role === host.me?.role,
+    );
+    if (!owner || !guest || owner.id === guest.id || host.participants.length !== 2 || !meIsAssignedParticipant) {
       setView(null);
       setIsSynchronizing(false);
       return;
@@ -61,15 +63,15 @@ export function useFree4TalkTicTacToeSession(
       getRecipients: () => participants.filter((id) => id !== host.me?.id),
     });
     const initialState = createTicTacToeMultiplayerState(owner.id, guest.id);
-    const cached = cachedSnapshot.current;
-    const initialSnapshot = cached?.key === participantKey && cached.snapshot.ownerId === owner.id
-      ? cached.snapshot
-      : {
-          sessionId: `tic-tac-toe:${owner.id}`,
-          revision: 0,
-          ownerId: owner.id,
-          state: initialState,
-        };
+    // Never reuse a cached snapshot across host lifecycle transitions: the host
+    // protocol exposes no room ID, so an identical participant pair may be a new room.
+    // Guests recover from the current OWNER through SESSION_SNAPSHOT_REQUEST.
+    const initialSnapshot = {
+      sessionId: `tic-tac-toe:${owner.id}`,
+      revision: 0,
+      ownerId: owner.id,
+      state: initialState,
+    };
     const session = createAuthoritativeSession({
       initialSnapshot,
       localPlayerId: host.me.id,
@@ -83,18 +85,16 @@ export function useFree4TalkTicTacToeSession(
     setIsSynchronizing(session.isSynchronizing());
     const unsubscribeSynchronization = session.subscribeSynchronization(setIsSynchronizing);
     const unsubscribe = session.subscribe((snapshot) => {
-      cachedSnapshot.current = { key: participantKey, snapshot };
       setView((current) => current?.session === session ? { snapshot, session } : current);
     });
     session.requestSnapshot();
 
     return () => {
-      cachedSnapshot.current = { key: participantKey, snapshot: session.getSnapshot() };
       unsubscribe();
       unsubscribeSynchronization();
       session.dispose();
     };
-  }, [bridge, host.ready, host.me?.id, participantKey]);
+  }, [bridge, host.connected, host.ready, host.me?.id, host.me?.role, participantKey]);
 
   const dispatch = useCallback((action: TicTacToeMultiplayerAction) => {
     view?.session.dispatch(action);
