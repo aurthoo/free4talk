@@ -28,3 +28,6 @@ The shared stylesheet owns stable design tokens and baseline component styles. K
 Tailwind CSS is the target utility styling system. The current commit establishes the shared component API and token boundary first; Tailwind's build plugin and utility generation are a separate dependency change because the frozen Bun lockfile must be regenerated with Bun 1.5.0 rather than hand-edited. Do not introduce CDN-based Tailwind or bypass the frozen lockfile in CI.
 
 When the lockfile can be regenerated, add Tailwind to the workspace toolchain, scan both `apps/**/src` and `packages/**/src`, and layer utility classes over the shared token system. Add Radix primitives only when an accessible interactive component needs them; do not add the entire Radix set pre-emptively.
+
+
+The shared `Alert` is a composable status-message surface. Use `AlertTitle` and `AlertDescription` for structured content; variants are `default`, `info`, `success`, `warning`, and `destructive`. Non-destructive variants default to `role="status"`; destructive messages default to `role="alert"` for assertive announcement. Override `role` when the urgency differs, and avoid repeatedly mounting or updating alerts for rapidly changing non-critical state.
