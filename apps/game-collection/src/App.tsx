@@ -5,13 +5,13 @@ import { Panel } from '@free4talk/ui';
 export function App() {
   return (
     <main className="shell min-h-screen">
-      <header className="topbar">
+      {/* <header className="topbar">
         <div>
           <p className="eyebrow">FREE4TALK APP STORE</p>
           <h1>Games</h1>
           <p className="muted intro">Small games. Shared moments. One room.</p>
         </div>
-      </header>
+      </header> */}
 
       <section className="catalog" aria-label="Available games">
         {gameCatalog.map((game) => {
@@ -28,7 +28,8 @@ export function App() {
               <p className="muted">{game.description}</p>
               {destination ? (
                 <a className="game-link" href={destination} target="_blank" rel="noreferrer">
-                  Open {game.name}<span aria-hidden="true"> ↗</span>
+                  Open {game.name}
+                  <span aria-hidden="true"> ↗</span>
                 </a>
               ) : (
                 <p className="muted destination-note" role="status">
