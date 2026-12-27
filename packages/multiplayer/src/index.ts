@@ -31,6 +31,8 @@ export interface SessionSnapshot<TState> {
 export interface MultiplayerSession<TState, TAction> {
   getSnapshot(): SessionSnapshot<TState>;
   dispatch(action: TAction): void;
+  requestSnapshot(): boolean;
+  isSynchronized(): boolean;
   subscribe(listener: (snapshot: SessionSnapshot<TState>) => void): () => void;
 }
 
