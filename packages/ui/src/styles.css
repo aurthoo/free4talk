@@ -151,3 +151,9 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .f4t-input, .f4t-textarea { transition: none; }
 }
+
+.f4t-field { display: grid; min-width: 0; gap: 7px; }
+.f4t-field__label { color: var(--f4t-color-text); font-size: .9rem; font-weight: 650; line-height: 1.4; }
+.f4t-field__required { color: var(--f4t-color-danger); }
+.f4t-field__description { margin: 0; color: var(--f4t-color-muted); font-size: .825rem; line-height: 1.5; }
+.f4t-field__error { margin: 0; color: var(--f4t-color-danger); font-size: .825rem; font-weight: 550; line-height: 1.5; }
