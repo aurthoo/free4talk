@@ -137,7 +137,13 @@ export function createAuthoritativeSession<TState, TAction>(
   };
 
   const broadcastSnapshot = () => {
-    options.transport.sendReliable(createEnvelope(SNAPSHOT_MESSAGE, snapshot));
+    try {
+      if (!options.transport.sendReliable(createEnvelope(SNAPSHOT_MESSAGE, snapshot))) {
+        options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_broadcast' } });
+      }
+    } catch {
+      options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'snapshot_broadcast' } });
+    }
   };
 
   const applyAction = (action: TAction, senderId: PlayerId): boolean => {
@@ -257,7 +263,13 @@ export function createAuthoritativeSession<TState, TAction>(
         applyAction(action, options.localPlayerId);
         return;
       }
-      options.transport.sendReliable(createEnvelope(ACTION_MESSAGE, action), [snapshot.ownerId]);
+      try {
+        if (!options.transport.sendReliable(createEnvelope(ACTION_MESSAGE, action), [snapshot.ownerId])) {
+          options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'action_dispatch' } });
+        }
+      } catch {
+        options.onDiagnostic?.({ code: 'transport.send_failed', level: 'warning', details: { reason: 'action_dispatch' } });
+      }
     },
     subscribe(listener) {
       listeners.add(listener);
