@@ -15,7 +15,7 @@ describe('shared tooltip', () => {
     expect(markup).toMatch(/<button[^>]*aria-describedby=/);
     expect(markup).toContain('role="tooltip"');
     expect(markup).toContain('Copy room link');
-    expect(markup).toContain('<button>Copy</button>');
+    expect(markup).toMatch(/<button[^>]*aria-describedby="[^"]+"[^>]*>Copy<\/button>/);
   });
 
   it('supports caller classes without changing the tooltip semantics', () => {
