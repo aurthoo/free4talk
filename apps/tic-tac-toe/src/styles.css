@@ -180,3 +180,42 @@ h2 { font-size: clamp(1.35rem, 3vw, 1.65rem); }
   .diagnostics-heading { align-items: flex-start; }
   .diagnostics-list li { overflow-wrap: anywhere; }
 }
+
+
+/* Compact desktop embed: Free4Talk provides the room chrome and a ~500px viewport. */
+@media (min-width: 601px) and (max-height: 560px) {
+  .shell {
+    width: min(var(--f4t-content-width), calc(100% - 24px));
+    padding-block: 6px;
+  }
+
+  .topbar {
+    min-height: 40px;
+    max-height: 40px;
+    margin-bottom: 6px;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .brand-lockup { min-width: 0; gap: 8px; }
+  .brand-mark, .eyebrow, .intro { display: none; }
+  h1 { font-size: 1.15rem; line-height: 1; letter-spacing: -.025em; white-space: nowrap; }
+  .f4t-status-badge { flex: 0 1 auto; max-width: 55%; padding: 4px 8px; font-size: .68rem; white-space: nowrap; }
+
+  .catalog { max-width: none; gap: 0; }
+  .game-card { padding: 10px 14px; }
+  .card-heading, .game-card > .muted { display: none; }
+
+  .board {
+    width: min(100%, 320px, calc(100dvh - 180px));
+    gap: 8px;
+    margin: 6px auto;
+  }
+
+  .cell { border-radius: 12px; font-size: clamp(2rem, 7vh, 3rem); }
+  .game-footer { min-height: 40px; gap: 8px; }
+  .turn-status { font-size: .84rem; line-height: 1.2; }
+  .game-footer .f4t-button { min-height: 36px; padding-block: 6px; }
+  .diagnostics { margin-top: 6px; }
+  .diagnostics > summary { min-height: 32px; padding-block: 4px; }
+}
