@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND } from '../packages/multiplayer/src/room-generation';
 
 const hostOrigin = 'https://www.free4talk.com';
 const gameOrigin = hostOrigin;
@@ -26,7 +27,14 @@ interface HostClient {
   id: string;
   page: Page;
   connectPeer(peer: HostClient): void;
+  setBootstrapResponseDelivery(enabled: boolean): void;
   close(): Promise<void>;
+}
+
+function isBootstrapResponse(data: unknown): boolean {
+  return typeof data === 'object' && data !== null &&
+    (data as { kind?: unknown }).kind === TIC_TAC_TOE_ROOM_BOOTSTRAP_KIND &&
+    (data as { type?: unknown }).type === 'RESPONSE';
 }
 
 const hostHarness = `<!doctype html>
@@ -77,6 +85,7 @@ async function createHostClient(
   const context = await browser.newContext();
   const page = await context.newPage();
   let peerClient: HostClient | null = null;
+  let bootstrapDelivery = true;
 
   page.on('requestfailed', (request) => {
     hostDiagnostics.push(`Request failed: ${request.method()} ${request.url()} (${request.failure()?.errorText ?? 'unknown'})`);
@@ -88,6 +97,7 @@ async function createHostClient(
 
   await page.exposeBinding('relayGameMessage', async (_source, message: RelayMessage) => {
     if (!peerClient || !message.to.split('|').includes(peerClient.id)) return;
+    if (!bootstrapDelivery && isBootstrapResponse(message.data)) return;
     await peerClient.page.evaluate((incoming) => {
       const hostWindow = window as Window & {
         __sendHost?: (event: unknown) => void;
@@ -144,6 +154,7 @@ async function createHostClient(
     id,
     page,
     connectPeer: (peer) => { peerClient = peer; },
+    setBootstrapResponseDelivery: (enabled) => { bootstrapDelivery = enabled; },
     close: async () => context.close(),
   };
 }
@@ -260,5 +271,44 @@ test('a spectator without a host-authorized player assignment cannot make moves'
     await expect(game.getByRole('group', { name: 'Player turn status' })).toHaveCount(0);
   } finally {
     await spectator.close();
+  }
+});
+
+test('a guest recovers from timed-out bootstrap responses after a manual retry', async ({ browser }) => {
+  // The bounded retry window is ~15s plus browser startup; 60s keeps CI headroom.
+  test.setTimeout(60_000);
+  const roster: Participant[] = [
+    { id: 'owner-1', role: 'OWNER' },
+    { id: 'guest-1', role: 'GUEST' },
+  ];
+  const owner = await createHostClient(browser, 'owner-1', 'OWNER', roster);
+  // Arm suppression before peers connect so the first bootstrap round-trip
+  // cannot complete; the guest must exhaust its bounded retry window.
+  owner.setBootstrapResponseDelivery(false);
+  const guest = await createHostClient(browser, 'guest-1', 'GUEST', roster);
+  owner.connectPeer(guest);
+  guest.connectPeer(owner);
+
+  try {
+    const ownerGame = owner.page.frameLocator('iframe');
+    const guestGame = guest.page.frameLocator('iframe');
+
+    // The OWNER does not bootstrap through responses, so it is unaffected.
+    await expect(ownerGame.getByRole('status')).toContainText('Multiplayer ready');
+
+    // Ten 1.5-second attempts must exhaust before the failure state appears.
+    await expect(guestGame.getByRole('status'))
+      .toContainText('Room connection failed', { timeout: 45_000 });
+    await expect(guestGame.getByText('Could not establish a room session')).toBeVisible();
+    const retryButton = guestGame.getByRole('button', { name: 'Retry connection' });
+    await expect(retryButton).toBeVisible();
+
+    owner.setBootstrapResponseDelivery(true);
+    await retryButton.click();
+    await expect(guestGame.getByRole('status')).toContainText('Multiplayer ready', { timeout: 15_000 });
+    await expect(ownerGame.getByRole('status')).toContainText('Multiplayer ready');
+  } finally {
+    await owner.close();
+    await guest.close();
   }
 });

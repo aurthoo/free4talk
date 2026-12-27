@@ -14,7 +14,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'bun --cwd apps/tic-tac-toe run dev -- --host 127.0.0.1 --port 4174',
+      command: 'bun --cwd=apps/tic-tac-toe run dev -- --host 127.0.0.1 --port 4174',
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: !process.env.CI,
     },
