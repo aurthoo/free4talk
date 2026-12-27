@@ -27,6 +27,7 @@ export function App() {
           ? 'Host left'
           : roomStatus === 'waiting-for-opponent'
             ? 'Waiting for opponent'
+            : multiplayer.isBootstrapping ? 'Starting room session'
             : multiplayer.isReady ? 'Multiplayer ready' : 'Synchronizing game';
   const canPlay = !host.connected || multiplayer.isReady;
 
@@ -103,7 +104,7 @@ export function App() {
                   : roomStatus === 'waiting-for-opponent'
                     ? 'Waiting for another player to join.'
                     : host.connected && host.ready && !multiplayer.isReady
-                      ? multiplayer.isSynchronizing ? 'Synchronizing game state…' : multiplayer.snapshot ? 'Could not synchronize. Retry to reconnect.' : 'Waiting for a second player'
+                      ? multiplayer.isBootstrapping ? 'Establishing room session…' : multiplayer.isSynchronizing ? 'Synchronizing game state…' : multiplayer.snapshot ? 'Could not synchronize. Retry to reconnect.' : 'Waiting for a second player'
                       : turnLabel}
             </strong>
             {multiplayer.isReady && state.status !== 'playing' ? (
