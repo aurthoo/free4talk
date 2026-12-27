@@ -16,7 +16,12 @@ function createTransport() {
       return () => { handler = undefined; };
     },
   };
-  return { transport, sendReliable, emit(message: GameEnvelope) { handler?.(message); } };
+  return {
+    transport,
+    sendReliable,
+    emit(message: GameEnvelope) { handler?.(message); },
+    captureHandler() { return handler; },
+  };
 }
 
 function makeSnapshot(ownerId: string, revision = 0): SessionSnapshot<State> {
