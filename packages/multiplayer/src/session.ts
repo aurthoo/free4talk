@@ -1,5 +1,6 @@
 import type { PlayerId } from '@free4talk/game-sdk';
 import type { GameEnvelope, GameTransport, SessionSnapshot, MultiplayerSession } from './index';
+import type { MultiplayerDiagnosticSink } from './diagnostics';
 
 const ACTION_MESSAGE = 'SESSION_ACTION';
 const SNAPSHOT_MESSAGE = 'SESSION_SNAPSHOT';
@@ -19,6 +20,7 @@ export interface AuthoritativeSessionOptions<TState, TAction> {
   /** Total request attempts, including the first send. Defaults to 3. */
   readonly snapshotRequestMaxAttempts?: number;
   readonly createMessageId?: (sequence: number) => string;
+  readonly onDiagnostic?: MultiplayerDiagnosticSink;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -104,16 +106,19 @@ export function createAuthoritativeSession<TState, TAction>(
       snapshotRequestTimer = null;
       if (!awaitingSnapshot) return;
       if (snapshotRequestAttempts >= snapshotRequestMaxAttempts) {
+        options.onDiagnostic?.({ code: 'session.snapshot_timeout', level: 'error', details: { attempts: snapshotRequestAttempts } });
         awaitingSnapshot = false;
         publishSynchronization();
         return;
       }
       if (!sendSnapshotRequest()) {
+        options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'send_failed' } });
         awaitingSnapshot = false;
         publishSynchronization();
         return;
       }
       snapshotRequestAttempts += 1;
+      options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'warning', details: { attempt: snapshotRequestAttempts } });
       scheduleSnapshotRequestRetry();
     }, snapshotRequestTimeoutMs);
   };
@@ -129,7 +134,10 @@ export function createAuthoritativeSession<TState, TAction>(
 
   const applyAction = (action: TAction, senderId: PlayerId): boolean => {
     if (disposed || snapshot.ownerId !== options.localPlayerId) return false;
-    if (!options.validateAction(snapshot.state, action, senderId)) return false;
+    if (!options.validateAction(snapshot.state, action, senderId)) {
+      options.onDiagnostic?.({ code: 'session.action_rejected', level: 'warning', details: { reason: 'validation_failed' } });
+      return false;
+    }
     const next: SessionSnapshot<TState> = {
       sessionId: snapshot.sessionId,
       revision: snapshot.revision + 1,
@@ -145,7 +153,10 @@ export function createAuthoritativeSession<TState, TAction>(
     if (disposed) return;
     if (message.sessionId !== snapshot.sessionId) return;
     if (!message.messageId.trim() || !message.senderId.trim() ||
-      !Number.isSafeInteger(message.sequence) || message.sequence < 0) return;
+      !Number.isSafeInteger(message.sequence) || message.sequence < 0) {
+      options.onDiagnostic?.({ code: 'session.message_rejected', level: 'warning', details: { reason: 'invalid_metadata' } });
+      return;
+    }
     const lastSequence = lastSequenceBySender.get(message.senderId) ?? -1;
     const isRecoveryResponse = message.type === SNAPSHOT_MESSAGE && awaitingSnapshot;
     if (message.type !== SNAPSHOT_REQUEST_MESSAGE && !isRecoveryResponse && message.sequence <= lastSequence) return;
@@ -167,15 +178,22 @@ export function createAuthoritativeSession<TState, TAction>(
       applyAction(message.payload, message.senderId);
       return;
     }
-    if (message.type !== SNAPSHOT_MESSAGE || message.senderId !== snapshot.ownerId) return;
+    if (message.type !== SNAPSHOT_MESSAGE || message.senderId !== snapshot.ownerId) {
+      if (message.type === SNAPSHOT_MESSAGE) options.onDiagnostic?.({ code: 'session.snapshot_rejected', level: 'warning', details: { reason: 'unauthorized_sender' } });
+      return;
+    }
     const next = parseSnapshot<TState>(message.payload, snapshot.sessionId, snapshot.ownerId, options.isState);
-    if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) return;
+    if (!next || (!awaitingSnapshot && next.revision <= snapshot.revision)) {
+      options.onDiagnostic?.({ code: 'session.snapshot_rejected', level: 'warning', details: { reason: next ? 'stale_revision' : 'invalid_payload' } });
+      return;
+    }
     if (awaitingSnapshot) lastSequenceBySender.set(message.senderId, message.sequence);
     awaitingSnapshot = false;
     publishSynchronization();
     snapshotRequestAttempts = 0;
     clearSnapshotRequestTimer();
     hasReceivedOwnerSnapshot = true;
+    options.onDiagnostic?.({ code: 'session.snapshot_received', level: 'info', details: { revision: next.revision } });
     publish(next);
   });
 
@@ -191,10 +209,12 @@ export function createAuthoritativeSession<TState, TAction>(
       }
       if (awaitingSnapshot) return true;
       awaitingSnapshot = true;
+      options.onDiagnostic?.({ code: 'session.snapshot_requested', level: 'info', details: { attempt: 1, knownRevision: snapshot.revision } });
       publishSynchronization();
       snapshotRequestAttempts = 1;
       const sent = sendSnapshotRequest();
       if (!sent) {
+        options.onDiagnostic?.({ code: 'session.snapshot_retry', level: 'error', details: { reason: 'initial_send_failed' } });
         awaitingSnapshot = false;
         publishSynchronization();
         snapshotRequestAttempts = 0;
@@ -228,6 +248,7 @@ export function createAuthoritativeSession<TState, TAction>(
     dispose() {
       if (disposed) return;
       disposed = true;
+      options.onDiagnostic?.({ code: 'session.disposed', level: 'info' });
       unsubscribe();
       clearSnapshotRequestTimer();
       awaitingSnapshot = false;
