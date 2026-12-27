@@ -34,26 +34,6 @@ function createWindowHarness() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  it('notifies subscribed transport listeners and supports unsubscribe', () => {
-    const harness = createWindowHarness();
-    vi.stubGlobal('window', harness.fakeWindow);
-    const bridge = createFree4TalkBridge({ onEvent: vi.fn() });
-    const subscriber = vi.fn();
-    const unsubscribe = bridge.subscribe(subscriber);
-    bridge.connect();
-
-    harness.emit({ cmd: 'MESSAGE', from: 'p2', data: { type: 'MOVE' } });
-    unsubscribe();
-    harness.emit({ cmd: 'MESSAGE', from: 'p2', data: { type: 'MOVE' } });
-
-    expect(subscriber).toHaveBeenCalledTimes(1);
-    expect(subscriber).toHaveBeenCalledWith({
-      cmd: 'MESSAGE',
-      from: 'p2',
-      data: { type: 'MOVE' },
-      raw: { cmd: 'MESSAGE', from: 'p2', data: { type: 'MOVE' } },
-    });
-  });
 
 });
 
@@ -154,5 +134,26 @@ describe('Free4Talk bridge', () => {
     expect(bridge.isConnected).toBe(false);
     expect(bridge.isInitialized).toBe(false);
     expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it('notifies subscribed transport listeners and supports unsubscribe', () => {
+    const harness = createWindowHarness();
+    vi.stubGlobal('window', harness.fakeWindow);
+    const bridge = createFree4TalkBridge({ onEvent: vi.fn() });
+    const subscriber = vi.fn();
+    const unsubscribe = bridge.subscribe(subscriber);
+    bridge.connect();
+
+    harness.emit({ cmd: 'MESSAGE', from: 'p2', data: { type: 'MOVE' } });
+    unsubscribe();
+    harness.emit({ cmd: 'MESSAGE', from: 'p2', data: { type: 'MOVE' } });
+
+    expect(subscriber).toHaveBeenCalledTimes(1);
+    expect(subscriber).toHaveBeenCalledWith({
+      cmd: 'MESSAGE',
+      from: 'p2',
+      data: { type: 'MOVE' },
+      raw: { cmd: 'MESSAGE', from: 'p2', data: { type: 'MOVE' } },
+    });
   });
 });
