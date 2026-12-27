@@ -40,3 +40,5 @@ export interface MultiplayerSession<TState, TAction> {
 
 export * from './free4talk-transport';
 export * from './session';
+
+export * from './room-generation';
