@@ -11,6 +11,7 @@ export function Radio({ className, invalid = false, ...props }: RadioProps) {
       {...props}
       type="radio"
       aria-invalid={invalid ? true : props['aria-invalid']}
+      data-slot="radio"
       data-invalid={invalid || undefined}
       className={cn('f4t-radio', className)}
     />
