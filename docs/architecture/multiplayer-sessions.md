@@ -77,3 +77,9 @@ The Tic-Tac-Toe React hook also tags each mounted session view with the exact ho
 ## OWNER departure during an active game
 
 When the host roster removes the OWNER while the local GUEST remains present, the validated game assignment becomes null immediately. The Tic-Tac-Toe hook hides the previous session view, its effect disposes the old transport/session subscriptions, and the app disables board actions while displaying the existing `owner-left` recovery state. No client-side OWNER election is attempted: a replacement OWNER must be assigned by Free4Talk, after which a fresh, validated assignment and room-generation bootstrap establish the next session. A bridge regression test verifies both assignment invalidation and the `owner-left` status for an in-progress room.
+
+## Structured multiplayer diagnostics
+
+The multiplayer package exports a bounded in-memory diagnostic reporter and stable event codes for transport rejection/send failures, invalid or rejected session messages/actions/snapshots, snapshot recovery attempts/timeouts, session disposal, invalid room assignments, bootstrap retries/timeouts, and OWNER departure. The reporter retains at most 50 recent events by default and supports subscriptions, clearing, and disposal.
+
+Diagnostic details are allowlisted scalar metadata only. Arbitrary payloads, message bodies, participant IDs, and room/session identifiers are never copied into diagnostic events. The game hook connects transport/session events to the reporter and exposes the event stream to the UI. The diagnostics disclosure panel shows recent event codes and local timestamps, and can be cleared by the user. This is an in-memory troubleshooting aid, not remote telemetry or a durable audit log; events are lost when the app session ends.
