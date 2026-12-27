@@ -30,13 +30,14 @@ export function Switch({
   };
 
   return (
-    <div className={cn('f4t-switch-field', disabled && 'f4t-switch-field--disabled')}>
+    <div data-slot="switch-field" className={cn('f4t-switch-field', disabled && 'f4t-switch-field--disabled')}>
       <label className="f4t-switch" htmlFor={inputId}>
         <input
           {...props}
           id={inputId}
           type="checkbox"
           role="switch"
+          data-slot="switch"
           disabled={disabled}
           aria-describedby={ariaDescribedBy}
           className={cn('f4t-switch__input', className)}
