@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createFree4TalkBridge, createFree4TalkHostSession } from '@free4talk/free4talk-bridge';
 
 export function useFree4TalkHostSession() {
@@ -12,9 +12,10 @@ export function useFree4TalkHostSession() {
     return () => session.disconnect();
   }, [session]);
 
-  return useSyncExternalStore(
-    session.subscribe,
-    session.getSnapshot,
-    session.getSnapshot,
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => session.subscribe(() => onStoreChange()),
+    [session],
   );
+
+  return useSyncExternalStore(subscribe, session.getSnapshot, session.getSnapshot);
 }
