@@ -5,6 +5,7 @@ import { useFree4TalkTicTacToeSession } from './hooks/useFree4TalkTicTacToeSessi
 import { Button, Panel, StatusBadge } from '@free4talk/ui';
 import { useDeviceCapabilities } from '@free4talk/device-capabilities';
 import { createInitialState, playMove, type TicTacToeState } from '@free4talk/tic-tac-toe';
+import { isLocalPlayerTurn } from './turn-access';
 
 export function App() {
   const [soloState, setSoloState] = useState<TicTacToeState>(() => createInitialState());
@@ -29,6 +30,11 @@ export function App() {
             : multiplayer.isBootstrapping ? 'Starting room session'
             : multiplayer.isReady ? 'Multiplayer ready' : 'Synchronizing game';
   const canPlay = !host.connected || multiplayer.isReady;
+  const isTurnAvailable = isLocalPlayerTurn({
+    multiplayerReady: multiplayer.isReady,
+    localMark,
+    nextPlayer: state.nextPlayer,
+  });
 
   const play = (index: number) => {
     if (!canPlay) return;
@@ -87,7 +93,7 @@ export function App() {
                 key={index}
                 type="button"
                 aria-label={`Cell ${index + 1}${cell ? `: ${cell}` : ': empty'}`}
-                disabled={!canPlay || Boolean(cell) || state.status !== 'playing'}
+                disabled={!canPlay || !isTurnAvailable || Boolean(cell) || state.status !== 'playing'}
                 onClick={() => play(index)}
               >
                 {cell ?? <span className="cell-hint" aria-hidden="true">{index + 1}</span>}
