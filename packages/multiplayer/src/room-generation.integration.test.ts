@@ -75,7 +75,7 @@ describe('two-client room generation and multiplayer integration', () => {
     const sessionId = createTicTacToeRoomSessionId('owner-1');
     const ownerSession = makeSession(ownerTransport, 'owner-1', sessionId);
     const request = createTicTacToeBootstrapRequest('guest-lifecycle-1', 'owner-1', 'guest-1');
-    let guestSession: ReturnType<typeof makeSession> | null = null;
+    const guestSession: { current: ReturnType<typeof makeSession> | null } = { current: null };
 
     const stopOwnerBootstrap = bridges.owner.subscribe((event) => {
       if (event.cmd !== 'MESSAGE' || event.from !== 'guest-1' ||
@@ -99,26 +99,26 @@ describe('two-client room generation and multiplayer integration', () => {
       const response = parseTicTacToeBootstrapResponse(
         event.data, request.requestId, 'owner-1', 'guest-1',
       );
-      if (!response || guestSession) return;
-      guestSession = makeSession(guestTransport, 'guest-1', response.sessionId);
-      guestSession.requestSnapshot();
+      if (!response || guestSession.current) return;
+      guestSession.current = makeSession(guestTransport, 'guest-1', response.sessionId);
+      guestSession.current.requestSnapshot();
     });
 
     bridges.guest.sendTcpMessage('owner-1', request);
 
-    expect(guestSession).not.toBeNull();
-    expect(guestSession?.getSnapshot()).toEqual(ownerSession.getSnapshot());
-    expect(guestSession?.isSynchronized()).toBe(true);
+    expect(guestSession.current).not.toBeNull();
+    expect(guestSession.current?.getSnapshot()).toEqual(ownerSession.getSnapshot());
+    expect(guestSession.current?.isSynchronized()).toBe(true);
 
-    guestSession?.dispatch({ amount: 3 });
+    guestSession.current?.dispatch({ amount: 3 });
     expect(ownerSession.getSnapshot().state.count).toBe(3);
-    expect(guestSession?.getSnapshot().state.count).toBe(3);
-    expect(guestSession?.getSnapshot().revision).toBe(1);
+    expect(guestSession.current?.getSnapshot().state.count).toBe(3);
+    expect(guestSession.current?.getSnapshot().revision).toBe(1);
 
     stopOwnerBootstrap();
     stopGuestBootstrap();
     ownerSession.dispose();
-    guestSession?.dispose();
+    guestSession.current?.dispose();
   });
 
   it('does not let a previous lifecycle bootstrap response create a guest session', () => {
