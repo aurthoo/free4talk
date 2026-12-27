@@ -106,6 +106,41 @@ describe('Free4talk host session', () => {
     expect(listener).toHaveBeenCalledTimes(callsAfterDisconnect);
   });
 
+  it('clears the previous roster when the host participant identity changes', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'owner-1', role: 'OWNER' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+
+    harness.emit(hostEvent('ME', { id: 'guest-2', role: 'GUEST' }));
+    expect(session.getSnapshot()).toMatchObject({
+      me: { id: 'guest-2', role: 'GUEST' },
+      isOwner: false,
+      participants: [],
+    });
+  });
+
+  it('does not clear the roster for a repeated ME identity event', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'owner-1', role: 'OWNER' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]));
+
+    harness.emit(hostEvent('ME', { id: 'owner-1', role: 'OWNER' }));
+    expect(session.getSnapshot().participants).toEqual([
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'guest-1', role: 'GUEST' },
+    ]);
+  });
+
   it('makes connect and disconnect idempotent', () => {
     const harness = createBridgeHarness();
     const session = createFree4TalkHostSession(harness.bridge);
