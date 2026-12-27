@@ -127,6 +127,25 @@ describe('Free4talk host session', () => {
     });
   });
 
+
+  it('clears the previous roster when the same participant changes role', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'player-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'owner-1', role: 'OWNER' },
+      { id: 'player-1', role: 'GUEST' },
+    ]));
+
+    harness.emit(hostEvent('ME', { id: 'player-1', role: 'OWNER' }));
+    expect(session.getSnapshot()).toMatchObject({
+      me: { id: 'player-1', role: 'OWNER' },
+      isOwner: true,
+      participants: [],
+    });
+  });
+
   it('does not clear the roster for a repeated ME identity event', () => {
     const harness = createBridgeHarness();
     const session = createFree4TalkHostSession(harness.bridge);
