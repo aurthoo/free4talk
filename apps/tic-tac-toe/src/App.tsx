@@ -33,11 +33,13 @@ export function App() {
             ? 'Host left'
             : roomStatus === 'waiting-for-opponent'
               ? 'Waiting for opponent'
-              : multiplayer.isBootstrapping
-                ? 'Starting room session'
-                : multiplayer.isReady
-                  ? 'Multiplayer ready'
-                  : 'Synchronizing game';
+              : multiplayer.bootstrapFailed
+                ? 'Room connection failed'
+                : multiplayer.isBootstrapping
+                    ? 'Starting room session'
+                  : multiplayer.isReady
+                    ? 'Multiplayer ready'
+                    : 'Synchronizing game';
   const canPlay = !host.connected || multiplayer.isReady;
   const isTurnAvailable = isLocalPlayerTurn({
     multiplayerReady: multiplayer.isReady,
@@ -133,15 +135,17 @@ export function App() {
           <div className="game-footer">
             <strong className="turn-status" aria-live="polite">
               {roomStatus === 'owner-left'
-                ? 'The host left. Waiting for a new game host.'
+                ? 'The host left. This game session has ended. Start a new room to play again.'
                 : roomStatus === 'rejoining'
                   ? 'Rejoining the room…'
                   : roomStatus === 'waiting-for-opponent'
                     ? 'Waiting for another player to join.'
                     : host.connected && host.ready && !multiplayer.isReady
-                      ? multiplayer.isBootstrapping
-                        ? 'Establishing room session…'
-                        : multiplayer.isSynchronizing
+                      ? multiplayer.bootstrapFailed
+                        ? 'Could not establish a room session. Retry to connect.'
+                        : multiplayer.isBootstrapping
+                          ? 'Establishing room session…'
+                          : multiplayer.isSynchronizing
                           ? 'Synchronizing game state…'
                           : multiplayer.snapshot
                             ? 'Could not synchronize. Retry to reconnect.'
@@ -181,6 +185,8 @@ export function App() {
               !multiplayer.isReady &&
               !multiplayer.isSynchronizing ? (
               <Button onClick={multiplayer.retrySynchronization}>Retry sync</Button>
+            ) : host.connected && host.ready && multiplayer.bootstrapFailed ? (
+              <Button onClick={multiplayer.retryBootstrap}>Retry connection</Button>
             ) : !host.connected ? (
               <Button variant="secondary" onClick={reset}>
                 New game
