@@ -10,6 +10,7 @@ The implementation follows the official [Free4Talk Integration Protocol](https:/
 - Register the message listener before sending `{ cmd: 'READY' }`.
 - Initial host messages arrive in this order: `ME`, `PARTICIPANT_LIST`, `DISPLAY_MODE`, then `READY`.
 - Host information is carried in `data`: `ME` is `{ id, role }`, `PARTICIPANT_LIST` is an array of `{ id, role }`, and `DISPLAY_MODE` is `NORMAL` or `MINIMIZED`.
+- Verified against the production host bundle: `PARTICIPANT_LIST` reports **remote participants only** and never contains the local participant. `ME` is the sole carrier of local identity, and the host-session layer synthesizes the `ME` entry into the published roster. Do not infer membership or readiness from roster self-absence.
 - Outgoing application messages use `{ cmd: 'MESSAGE', protocol: 'TCP' | 'UDP', to, data }`. A recipient array is serialized as IDs separated by `|`.
 - Incoming application messages use `{ cmd: 'MESSAGE', from, data }`. Trust `from` for sender identity; never trust a sender ID embedded in the application payload.
 - TCP is for reliable, ordered game state. UDP is best-effort and only suitable for disposable updates.

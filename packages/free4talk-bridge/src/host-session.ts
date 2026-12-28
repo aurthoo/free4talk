@@ -44,6 +44,25 @@ function sameParticipants(
       participant.id === right[index]?.id && participant.role === right[index]?.role);
 }
 
+/**
+ * Production Free4Talk hosts deliver PARTICIPANT_LIST as remote participants
+ * only; the local participant is identified exclusively by the ME event.
+ * Merge the authoritative local entry into the roster so every consumer sees
+ * one consistent participant list. A host that includes the local participant
+ * is normalized in place instead of duplicated.
+ */
+function withLocalParticipant(
+  roster: readonly Free4TalkParticipant[],
+  me: Free4TalkParticipant | null,
+): Free4TalkParticipant[] {
+  if (!me) return [...roster];
+  const index = roster.findIndex((participant) => participant.id === me.id);
+  if (index === -1) return [...roster, me];
+  const participants = [...roster];
+  participants[index] = me;
+  return participants;
+}
+
 export type Free4TalkRoomStatus =
   | 'standalone'
   | 'connecting'
@@ -142,10 +161,16 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
         if (!me) return;
         // A changed host identity starts a new participant context. Do not let the
         // previous room's roster briefly authorize a game for the new identity.
-        const identityChanged = snapshot.me?.id !== me.id || snapshot.me?.role !== me.role;
+        // The first ME (from null) is not a change: keep any early roster and
+        // synthesize the local entry into it.
+        const identityChanged = snapshot.me !== null &&
+          (snapshot.me.id !== me.id || snapshot.me.role !== me.role);
         publish({
           me,
-          ...(identityChanged ? { participants: [] } : {}),
+          ...(identityChanged
+            ? { participants: [] }
+            // A roster delivered before ME must still contain the local entry.
+            : { participants: withLocalParticipant(snapshot.participants, me) }),
           isOwner: me.role === 'OWNER',
         });
         return;
@@ -163,9 +188,15 @@ export function createFree4TalkHostSession(bridge: Free4TalkHostSessionBridge) {
         // Once the authoritative roster reports the OWNER's departure, stale
         // roster deliveries cannot resurrect that room. A new connection
         // lifecycle is required before another OWNER can be accepted.
+        // The published roster always carries the authoritative ME entry,
+        // because production hosts report remote participants only.
         const participants = ownerDepartureLatched
-          ? incoming.filter((participant) => participant.id === snapshot.me?.id && participant.role === 'GUEST')
-          : incoming;
+          ? withLocalParticipant(
+              incoming.filter((participant) =>
+                participant.id === snapshot.me?.id && participant.role === 'GUEST'),
+              snapshot.me,
+            )
+          : withLocalParticipant(incoming, snapshot.me);
         publish({ participants });
         return;
       }

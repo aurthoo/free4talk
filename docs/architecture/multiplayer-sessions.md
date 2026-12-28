@@ -49,7 +49,7 @@ A rematch is a synchronized, consent-based action sequence. Either player may re
 
 ## Room departure states
 
-The host-session layer derives a room status from the latest host-authenticated `ME` identity and `PARTICIPANT_LIST` roster. A guest whose roster no longer contains an OWNER is shown an explicit host-left state; an OWNER without a GUEST is shown as waiting for an opponent. If the local participant is absent from the roster, the UI reports rejoining rather than treating the room as ready. No client automatically assumes OWNER authority when the OWNER leaves. A new OWNER must be assigned by the host and delivered through the normal host identity and roster events before a multiplayer session can be created.
+The host-session layer derives a room status from the latest host-authenticated `ME` identity and `PARTICIPANT_LIST` roster. Production Free4Talk hosts deliver `ME` as the only carrier of local identity and report `PARTICIPANT_LIST` as remote participants only, so the host-session layer synthesizes the authoritative `ME` entry into every published roster; a roster that omits the local participant is the normal state, not a rejoin signal. The UI reports rejoining only while the host has not yet delivered a `ME` identity. A guest whose roster no longer contains an OWNER is shown an explicit host-left state; an OWNER without a GUEST is shown as waiting for an opponent. No client automatically assumes OWNER authority when the OWNER leaves. A new OWNER must be assigned by the host and delivered through the normal host identity and roster events before a multiplayer session can be created.
 
 
 ## Room generation handshake

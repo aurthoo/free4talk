@@ -80,7 +80,9 @@ describe('Free4talk host session', () => {
     expect(session.getSnapshot()).toMatchObject({
       me: { id: 'p1', role: 'OWNER' },
       isOwner: true,
-      participants: [],
+      // The malformed events are ignored; the published roster carries the
+      // authoritative ME entry synthesized from the first valid ME.
+      participants: [{ id: 'p1', role: 'OWNER' }],
       displayMode: null,
     });
   });
@@ -161,6 +163,81 @@ describe('Free4talk host session', () => {
       { id: 'owner-1', role: 'OWNER' },
       { id: 'guest-1', role: 'GUEST' },
     ]);
+  });
+
+  it('synthesizes the local participant into a production roster that omits me', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    // The production host delivers ME first, then a roster of remote
+    // participants only, then DISPLAY_MODE and READY.
+    harness.emit(hostEvent('ME', { id: 'owner-1', role: 'OWNER' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [{ id: 'guest-1', role: 'GUEST' }]));
+    harness.emit(hostEvent('DISPLAY_MODE', 'NORMAL'));
+    harness.emit(hostEvent('READY'));
+
+    expect(session.getSnapshot().participants).toEqual([
+      { id: 'guest-1', role: 'GUEST' },
+      { id: 'owner-1', role: 'OWNER' },
+    ]);
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('ready');
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).toEqual({
+      owner: { id: 'owner-1', role: 'OWNER' },
+      guest: { id: 'guest-1', role: 'GUEST' },
+      local: { id: 'owner-1', role: 'OWNER' },
+    });
+  });
+
+  it('does not mistake a production guest roster for rejoining or host-left', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [{ id: 'owner-1', role: 'OWNER' }]));
+    harness.emit(hostEvent('READY'));
+
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('ready');
+    expect(getFree4TalkGameAssignment(session.getSnapshot())?.local.id).toBe('guest-1');
+  });
+
+  it('keeps OWNER departure terminal for a production roster that omits the local participant', () => {
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [{ id: 'owner-1', role: 'OWNER' }]));
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).not.toBeNull();
+
+    // The production host reports departure as an empty remote roster.
+    harness.emit(hostEvent('PARTICIPANT_LIST', []));
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('owner-left');
+    expect(getFree4TalkGameAssignment(session.getSnapshot())).toBeNull();
+
+    // A stale roster delivery must not resurrect the room.
+    harness.emit(hostEvent('PARTICIPANT_LIST', [{ id: 'owner-1', role: 'OWNER' }]));
+    expect(session.getSnapshot().participants).toEqual([{ id: 'guest-1', role: 'GUEST' }]);
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('owner-left');
+  });
+
+  it('refreshes the authoritative local entry when a roster repeats the local id', () => {
+    // Robustness: if a host ever includes the local participant, ME stays
+    // authoritative for the local entry instead of creating a duplicate.
+    const harness = createBridgeHarness();
+    const session = createFree4TalkHostSession(harness.bridge);
+    session.connect();
+    harness.emit(hostEvent('READY'));
+    harness.emit(hostEvent('ME', { id: 'guest-1', role: 'GUEST' }));
+    harness.emit(hostEvent('PARTICIPANT_LIST', [
+      { id: 'guest-1', role: 'GUEST' },
+      { id: 'owner-1', role: 'OWNER' },
+    ]));
+
+    expect(session.getSnapshot().participants).toEqual([
+      { id: 'guest-1', role: 'GUEST' },
+      { id: 'owner-1', role: 'OWNER' },
+    ]);
+    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('ready');
   });
 
   it('distinguishes an OWNER departure from a guest waiting for the room', () => {
@@ -411,7 +488,10 @@ describe('Free4talk host session', () => {
     expect(replacement?.guest.id).not.toBe(active.participants[1]?.id);
   });
 
-  it('keeps a returning participant unauthorized until ME and roster agree again', () => {
+  it('treats roster omission of the local participant as non-terminal', () => {
+    // Production hosts deliver rosters of remote participants only, so a
+    // roster that does not list the local participant is the normal state and
+    // must not invalidate an active assignment or force a rejoin.
     const harness = createBridgeHarness();
     const session = createFree4TalkHostSession(harness.bridge);
     session.connect();
@@ -426,14 +506,13 @@ describe('Free4talk host session', () => {
     harness.emit(hostEvent('PARTICIPANT_LIST', [
       { id: 'owner-1', role: 'OWNER' },
     ]));
-    expect(getFree4TalkGameAssignment(session.getSnapshot())).toBeNull();
-    expect(getFree4TalkRoomStatus(session.getSnapshot())).toBe('rejoining');
-
-    harness.emit(hostEvent('PARTICIPANT_LIST', [
+    const omitted = session.getSnapshot();
+    expect(omitted.participants).toEqual([
       { id: 'owner-1', role: 'OWNER' },
       { id: 'guest-1', role: 'GUEST' },
-    ]));
-    expect(getFree4TalkGameAssignment(session.getSnapshot())?.local.id).toBe('guest-1');
+    ]);
+    expect(getFree4TalkRoomStatus(omitted)).toBe('ready');
+    expect(getFree4TalkGameAssignment(omitted)?.local.id).toBe('guest-1');
   });
 
   it('publishes OWNER departure as a terminal guest state without electing a replacement', () => {
